@@ -56,9 +56,8 @@ a:hover { text-decoration: underline; }
 /* The pond fills the viewport, but it is wallpaper: keep it faint so the
    character grid never competes with the terminal text drawn above it. */
 .pond-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0.38; }
-/* Full-character mode: the pond is no longer wallpaper — it shares the plane
-   with the content, so raise it to full strength and let the text mask carve
-   clear channels behind words. */
+/* Full-character mode raises the pond — see the rule next to the char-mode
+   block below. */
 .crt-scanlines, .crt-vignette { position: fixed; inset: 0; pointer-events: none; }
 .crt-scanlines { z-index: 20; background: repeating-linear-gradient(0deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 1px, rgba(0,0,0,0.22) 2px); }
 .crt-vignette { z-index: 19; background: radial-gradient(140% 140% at 50% 50%, rgba(0,0,0,0) 62%, rgba(0,0,0,0.42) 100%), rgba(67,240,138,0.025); }
@@ -324,6 +323,10 @@ a:hover { text-decoration: underline; }
    grid as the canvas. The canvas clears cells behind words (see charMask.ts),
    so content and animation occupy one plane instead of两层. */
 [data-char-mode="on"] { --lh: 19px; --frame: #4d7360; }
+/* Full-character mode: the pond is no longer wallpaper — it shares the plane
+   with the content, so raise it and let the text mask carve clear channels
+   behind words. Not quite 1: the palette is now the source site's neutral grey
+   ramp (#4c4c4c → #181818), and 0.86 keeps it from greying out the tables. */
 [data-char-mode="on"] .pond-canvas { opacity: 0.86; }
 [data-char-mode="on"] .terminal-shell { line-height: var(--lh, 19px); }
 /* Every offset is a whole number of cells, so glyphs start exactly on a grid
