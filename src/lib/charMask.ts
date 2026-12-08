@@ -157,9 +157,42 @@ export class CharMask {
     }
 
     // 3. Blocks that paint their own glyph grid (the character globe) reserve
-    //    their whole box, otherwise the water threads between their cells.
+    //    their box, otherwise the water threads between their cells.
+    //    A `disc` block is a sphere: only the circle it actually covers is
+    //    reserved, so the pond keeps flowing around it instead of the whole
+    //    canvas leaving a dry rectangle in the water.
+    const markDisc = (cx: number, cy: number, rad: number) => {
+      const x0 = clamp(Math.floor((cx - rad - base.left) / cw), 0, cols - 1)
+      const x1 = clamp(Math.ceil((cx + rad - base.left) / cw), 0, cols - 1)
+      const y0 = clamp(Math.floor((cy - rad - base.top) / lh), 0, rows - 1)
+      const y1 = clamp(Math.ceil((cy + rad - base.top) / lh), 0, rows - 1)
+      const r2 = (rad + 1) * (rad + 1)
+      for (let y = y0; y <= y1; y += 1) {
+        const dy = base.top + (y + 0.5) * lh - cy
+        for (let x = x0; x <= x1; x += 1) {
+          const dx = base.left + (x + 0.5) * cw - cx
+          if (dx * dx + dy * dy <= r2) mask[y * cols + x] = CELL_TEXT
+        }
+      }
+    }
     for (const el of this.root.querySelectorAll<HTMLElement>("[data-char-block]")) {
-      mark(el.getBoundingClientRect())
+      if (el.dataset.charBlock !== "disc") {
+        mark(el.getBoundingClientRect())
+        continue
+      }
+      const box = el.getBoundingClientRect()
+      const cs = getComputedStyle(el)
+      const px = (name: string, fallback: number) => {
+        const v = parseFloat(cs.getPropertyValue(name))
+        return Number.isFinite(v) ? v : fallback
+      }
+      // The sphere publishes its own centre and radius in CSS px, so the mask
+      // reserves the exact circle the canvas drew, not a guessed inset.
+      markDisc(
+        box.left + px("--globe-cx", box.width / 2),
+        box.top + px("--globe-cy", box.height / 2),
+        px("--globe-r", Math.min(box.width, box.height) / 2),
+      )
     }
 
     // 4. Any remaining element that still paints a background or a border is

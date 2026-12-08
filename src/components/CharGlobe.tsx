@@ -93,6 +93,7 @@ export function CharGlobe({
     let dpr = Math.min(window.devicePixelRatio || 1, 2)
     // Two-letter codes are all the gutter has to hold; measured once per size.
     let labelWidth = 12
+    let lastR = -1
 
     const resize = () => {
       const width = host.clientWidth
@@ -145,6 +146,15 @@ export function CharGlobe({
       })
 
       const { layers } = grid
+      // Publish the sphere's geometry for the text-avoidance mask. It reserves
+      // exactly the circle the canvas painted, so the pond runs through the
+      // rest of the panel instead of being held out of the whole canvas box.
+      if (grid.r !== lastR) {
+        lastR = grid.r
+        canvas.style.setProperty("--globe-cx", `${grid.cx}px`)
+        canvas.style.setProperty("--globe-cy", `${grid.cy}px`)
+        canvas.style.setProperty("--globe-r", `${grid.r}px`)
+      }
       const width = cols * cellW
       const height = rows * lh
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -239,8 +249,8 @@ export function CharGlobe({
   }, [grid, rows, style, leaders, glyphs])
 
   return (
-    <div ref={hostRef} className="char-globe" data-char-block onClick={onFocus}>
-      <canvas ref={canvasRef} className="char-globe-canvas" aria-label="节点分布字符地球" role="img" />
+    <div ref={hostRef} className="char-globe" onClick={onFocus}>
+      <canvas ref={canvasRef} className="char-globe-canvas" data-char-block="disc" aria-label="节点分布字符地球" role="img" />
     </div>
   )
 }

@@ -119,6 +119,9 @@ a:hover { text-decoration: underline; }
 .terminal-main { min-height: 320px; flex: 1 0 auto; }
 
 /* ---- node globe ------------------------------------------------------- */
+/* The panel supplies nothing but a frame in character mode (see the
+   `[data-char-mode]` rules below), so the sphere floats on the pond instead of
+   being pasted on a card; the mask reserves only the sphere itself. */
 .globe-panel { margin-bottom: 0; }
 /* The canvas already reserves a gutter for its callout labels, so the sphere
    centres itself and the panel supplies nothing but the frame. */
@@ -258,9 +261,12 @@ a:hover { text-decoration: underline; }
   bottom: 0;
   z-index: 3;
   width: 100%;
-  /* Solid enough to read over whatever scrolls beneath it; the fade lives in
-     the ::before strip above, so the bar itself never eats into its own text. */
-  background: rgba(3, 12, 13, 0.97);
+  /* btop's status line is a hairline and a thin sheet of ink, not a slab: the
+     water keeps running underneath it, so the bar belongs to the pond instead
+     of capping it off. Half-transparent on purpose — the glyphs behind it read
+     through as texture, and the keys still clear it because they sit on top. */
+  background: rgba(3, 12, 13, 0.7);
+  border-top: 1px solid var(--line);
 }
 .footer-inner {
   display: flex;
@@ -269,19 +275,10 @@ a:hover { text-decoration: underline; }
   width: 100%;
   max-width: 1480px;
   margin: 0 auto;
-  padding: 7px 26px 8px;
+  padding: 3px 26px 4px;
   color: var(--dim);
   font-size: 11px;
-}
-.terminal-footer::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 100%;
-  height: 10px;
-  background: linear-gradient(to bottom, rgba(3,12,13,0), rgba(3,12,13,0.97));
-  pointer-events: none;
+  line-height: 15px;
 }
 .footer-keys { color: var(--muted); white-space: nowrap; }
 .footer-message { flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -354,7 +351,7 @@ a:hover { text-decoration: underline; }
 [data-char-mode="on"] .terminal-header { margin-bottom: var(--lh, 19px); }
 [data-char-mode="on"] .overview-row { margin-bottom: var(--lh, 19px); gap: calc(var(--cw, 8.4px) * 2); }
 [data-char-mode="on"] .table-toolbar { padding-bottom: var(--lh, 19px); }
-[data-char-mode="on"] .footer-inner { padding: calc(var(--lh, 19px) * 0.5) calc(var(--cw, 8.4px) * 3); }
+[data-char-mode="on"] .footer-inner { padding: 3px calc(var(--cw, 8.4px) * 3) 4px; }
 [data-char-mode="on"] .detail-grid { gap: var(--lh, 19px) calc(var(--cw, 8.4px) * 4); padding-bottom: var(--lh, 19px); }
 [data-char-mode="on"] .resource-row { min-height: var(--lh, 19px); }
 
