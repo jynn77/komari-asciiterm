@@ -5,8 +5,8 @@
     "zh-CN": "全字符终端风格 Komari 主题：等宽框线面板、字符进度条、三网延迟字符网格与 xiao.sh 同款灵鲤水面。",
     "en": "An all-character terminal theme for Komari: monospace panels, ASCII meters, latency glyph grids and a living koi pond."
   },
-  "version": "1.0.0",
-  "author": "WorkBuddy",
+  "version": "1.0.1",
+  "author": "jynn77",
   "url": "https://github.com/jynn77/komari-asciiterm",
   "preview": "preview.png",
   "configuration": {
