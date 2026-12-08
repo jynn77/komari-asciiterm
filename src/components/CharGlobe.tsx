@@ -44,15 +44,18 @@ const clampLat = (v: number) => Math.min(LAT_LIMIT, Math.max(-LAT_LIMIT, v))
 export function CharGlobe({
   clusters,
   rows = 18,
-  style = "lines",
+  style = "dots",
+  leaders = true,
   spin = true,
   onFocus,
 }: {
   clusters: GlobeCluster[]
   /** Grid rows to occupy. Height follows --lh, so it stays on the text baseline grid. */
   rows?: number
-  /** Drawing style: the blueprint wireframe or the filled dot matrix. */
+  /** Drawing style: the filled dot matrix or the blueprint wireframe. */
   style?: GlobeStyle
+  /** Callout labels in the side gutters, joined to their markers by a leader. */
+  leaders?: boolean
   spin?: boolean
   onFocus?: () => void
 }) {
@@ -99,7 +102,9 @@ export function CharGlobe({
       // grid at what the drawing actually needs and let flex centre it.
       const maxRow = rows * SUBDIV_Y - SUBDIV_Y
       const sphereHalf = Math.max(0, (maxRow * cellH) / 2 - Math.max(cellW, cellH) * 0.35)
-      const wantHalf = sphereHalf + (labelWidth + 26) + 10
+      // Only reserve canvas for the gutters when callouts are actually drawn.
+      const gutter = leaders ? labelWidth + 26 : 0
+      const wantHalf = sphereHalf + gutter + 10
       cols = Math.max(
         24,
         Math.min(Math.floor(width / cellW), Math.ceil((wantHalf * 2) / cellW)),
@@ -132,9 +137,10 @@ export function CharGlobe({
         centerLat: lat,
         clusters: clustersRef.current,
         style,
+        leaders,
         // Reserve the bottom line for the viewport status caption.
         statusRows: SUBDIV_Y,
-        labelPad: labelWidth + 26,
+        labelPad: leaders ? labelWidth + 26 : 0,
         labelWidth,
       })
 
@@ -168,7 +174,7 @@ export function CharGlobe({
       // Callout labels: real type rather than glyphs, because two letters at a
       // 4px cell would be illegible. They sit in the reserved gutter, so they
       // never cover the sphere.
-      if (style === "lines" && grid.labelCount) {
+      if (leaders && grid.labelCount) {
         ctx.font = `${LABEL_FONT}px ${FONT_STACK}`
         for (let i = 0; i < grid.labelCount; i += 1) {
           const label = grid.labels[i]
@@ -230,7 +236,7 @@ export function CharGlobe({
       canvas.removeEventListener("pointerup", onPointerUp)
       canvas.removeEventListener("pointercancel", onPointerUp)
     }
-  }, [grid, rows, style, glyphs])
+  }, [grid, rows, style, leaders, glyphs])
 
   return (
     <div ref={hostRef} className="char-globe" data-char-block onClick={onFocus}>

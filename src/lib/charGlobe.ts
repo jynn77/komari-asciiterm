@@ -8,16 +8,20 @@
  * an orthographic projection rasterised straight onto the character grid, so
  * the map is made of glyphs and shares the page's palette.
  *
- * `lines` (the default) is drawn the way a draughtsman would: a 30° graticule,
- * a coastline stippled from `•`, and a marker per region with a dashed leader
- * running out to a two-letter label. Only the coastline is rasterised forward
- * from the polygon data — at 4px cells a hairline has to become a dotted line,
- * and dots placed along the projected curve hold a 1-cell weight far better
- * than an inverse lookup ever could.
+ * `dots` (the default) fills the continents from a pre-baked 1° land/sea
+ * bitmap and lights a halo around each marker. An outline of ~1.5k vertices
+ * collapses into scattered specks on a grid this coarse; a filled dot matrix
+ * reads as a continent, and at this size the filled version is the one that
+ * still looks like a planet.
  *
- * `dots` fills the continents from a pre-baked 1° land/sea bitmap. An outline
- * of ~1.5k vertices collapses into scattered specks on a grid this coarse; a
- * filled dot matrix reads as a continent, which is what that style is for.
+ * `lines` is drawn the way a draughtsman would: a 30° graticule and a
+ * coastline stippled from `·`. Only the coastline is rasterised forward from
+ * the polygon data — at 4px cells a hairline has to become a dotted line, and
+ * dots placed along the projected curve hold a 1-cell weight far better than
+ * an inverse lookup ever could.
+ *
+ * Either style can carry callout labels: a marker per region with a dashed
+ * leader running out to a two-letter code in the gutter.
  */
 import { COUNTRY_COORDS } from "@/vendor/globe/country-coords"
 import { WORLD_OUTLINES, type LonLat } from "@/vendor/globe/world-outlines"
@@ -28,24 +32,26 @@ export type GlobeStyle = "lines" | "dots"
 
 /**
  * Paint order, shared by both styles. Stamping only ever raises a cell's
- * layer, so precedence lives in the numbers: nodes > rim > coastline > leaders
- * > graticule.
+ * layer, so precedence lives in the numbers: nodes > limb > coast > leaders
+ * > halo > graticule.
  *
  * slot            lines            dots
  * 1 GRID          graticule        graticule
- * 2 ECHO          label leader     node halo
+ * 2 HALO          —                node halo
  * 3 PRIMARY       coastline        land fill
- * 4 RIM           limb             limb
- * 5 NODE_OFF      idle marker      idle marker
- * 6 NODE_ON       live marker      live marker
+ * 4 LEADER        label leader     label leader
+ * 5 RIM           limb             limb
+ * 6 NODE_OFF      idle marker      idle marker
+ * 7 NODE_ON       live marker      live marker
  */
 export const LAYER_NONE = 0
 export const LAYER_GRID = 1
-export const LAYER_ECHO = 2
+export const LAYER_HALO = 2
 export const LAYER_PRIMARY = 3
-export const LAYER_RIM = 4
-export const LAYER_NODE_OFF = 5
-export const LAYER_NODE_ON = 6
+export const LAYER_LEADER = 4
+export const LAYER_RIM = 5
+export const LAYER_NODE_OFF = 6
+export const LAYER_NODE_ON = 7
 
 export interface GlobeGlyphs {
   /** One glyph per layer; index 0 is the untouched water cell. */
@@ -65,31 +71,36 @@ export const GLOBE_GLYPHS: Record<GlobeStyle, GlobeGlyphs> = {
   // brightest line on the sphere, leaders link labels without competing, and
   // nodes are the only saturated marks.
   lines: {
-    chars: ["", "\u00b7", "\u00b7", "\u00b7", "\u00b7", "\u25cb", "\u25cf"],
+    chars: ["", "\u00b7", "\u00b7", "\u00b7", "\u00b7", "\u00b7", "\u25cb", "\u25cf"],
     colors: [
       "transparent",
       "rgba(56,110,88,0.62)",
       "rgba(120,196,162,0.72)",
       "rgba(174,236,202,1)",
+      "rgba(120,196,162,0.72)",
       "rgba(120,178,150,0.85)",
       "rgba(128,146,138,0.8)",
       "#43f08a",
     ],
-    fonts: [0, 5, 5, 7, 5, 9, 9],
+    fonts: [0, 5, 5, 7, 5, 5, 9, 9],
   },
   // A filled land mass needs a bullet at 6px: the dot's 1px stem disappears on
-  // a 1x display, while the bullet still holds shape.
+  // a 1x display, while the bullet still holds shape. The leader is a step
+  // dimmer than the land so it reads as annotation rather than as a coastline
+  // running off the continent.
   dots: {
-    chars: ["", ".", "\u00b7", "\u2022", "\u00b7", "\u25cb", "\u25cf"],
+    chars: ["", ".", "\u00b7", "\u2022", "\u00b7", "\u00b7", "\u25cb", "\u25cf"],
     colors: [
       "transparent",
       "rgba(56,110,88,0.75)",
       "rgba(67,240,138,0.22)",
       "rgba(108,186,150,0.95)",
+      "rgba(146,204,176,0.52)",
       "rgba(168,214,190,1)",
       "rgba(128,146,138,0.85)",
       "#43f08a",
     ],
+    fonts: [0, 5, 5, 6, 5, 5, 9, 9],
   },
 }
 
@@ -470,13 +481,15 @@ function paintNodes(r: Raster, v: View, clusters: GlobeCluster[], style: GlobeSt
     if (col < 0 || col >= r.cols || row < 0 || row >= r.rows) continue
 
     if (style === "dots") {
-      // Halo so a lone marker still reads against the dot matrix.
+      // Halo so a lone marker still reads against the dot matrix. Only the
+      // open water and the graticule give way — the halo must not punch holes
+      // in a continent.
       for (const [ox, oy] of HALO_CELLS) {
         const hx = col + ox
         const hy = row + oy
         if (hx < 0 || hx >= r.cols || hy < 0 || hy >= r.rows) continue
         const i = hy * r.cols + hx
-        if (r.layers[i] < LAYER_RIM) r.layers[i] = LAYER_ECHO
+        if (r.layers[i] < LAYER_PRIMARY) r.layers[i] = LAYER_HALO
       }
     }
     r.layers[row * r.cols + col] = cluster.online > 0 ? LAYER_NODE_ON : LAYER_NODE_OFF
@@ -592,8 +605,8 @@ function layoutSide(
     label.online = item.online
 
     // Elbow: horizontal out of the marker, then a short diagonal to the label.
-    const phase = stampDash(r, item.x, item.y, bendX, item.y, LAYER_ECHO, 0)
-    stampDash(r, bendX, item.y, tipX, y, LAYER_ECHO, phase)
+    const phase = stampDash(r, item.x, item.y, bendX, item.y, LAYER_LEADER, 0)
+    stampDash(r, bendX, item.y, tipX, y, LAYER_LEADER, phase)
   }
 }
 
@@ -609,6 +622,11 @@ export interface PaintOptions {
   centerLat: number
   clusters: GlobeCluster[]
   style?: GlobeStyle
+  /**
+   * Callout labels joined to their markers by a dashed leader. On, the sphere
+   * gives up a gutter on each side for them; off, it takes the full square.
+   */
+  leaders?: boolean
   /** Rows reserved at the bottom for the status line (default 0). */
   statusRows?: number
   /** Room reserved on each side for the callout labels, CSS px. */
@@ -629,7 +647,8 @@ export function viewportStatus(lon: number, lat: number): string {
  */
 export function paintGlobe(out: GlobeGrid, opts: PaintOptions): GlobeGrid {
   const { cols, rows, cw, lh, centerLon, centerLat } = opts
-  const style = opts.style ?? "lines"
+  const style = opts.style ?? "dots"
+  const leaders = opts.leaders !== false
   const statusRows = opts.statusRows ?? 0
   const maxRow = rows - statusRows
   if (!landReady) buildLand()
@@ -642,8 +661,9 @@ export function paintGlobe(out: GlobeGrid, opts: PaintOptions): GlobeGrid {
 
   const widthPx = cols * cw
   const heightPx = maxRow * lh
-  // Line style keeps a gutter for the labels; the sphere gives up that width.
-  const pad = style === "lines" ? Math.min(opts.labelPad ?? cw * 2.6, widthPx * 0.2) : 0
+  // Callouts live in a gutter outside the limb, in either style: the sphere
+  // gives up that width rather than having leaders run over the continents.
+  const pad = leaders ? Math.min(opts.labelPad ?? cw * 2.6, widthPx * 0.2) : 0
   const r = Math.max(
     0,
     Math.min(widthPx / 2 - pad, heightPx / 2) - Math.max(cw, lh) * 0.35,
@@ -673,7 +693,7 @@ export function paintGlobe(out: GlobeGrid, opts: PaintOptions): GlobeGrid {
   }
   paintRim(raster, view)
   paintNodes(raster, view, opts.clusters, style)
-  if (style === "lines") paintLabels(out, raster, view, opts)
+  if (leaders) paintLabels(out, raster, view, opts)
 
   return out
 }

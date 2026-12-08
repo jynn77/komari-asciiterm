@@ -126,7 +126,17 @@ a:hover { text-decoration: underline; }
 .toolbar-count { color: var(--dim); font-variant-numeric: tabular-nums; }
 .node-table-wrap { overflow-x: auto; padding-bottom: 2px; }
 .node-table { min-width: 1020px; }
-.node-row { display: grid; grid-template-columns: 28px minmax(180px, 1.55fr) 58px minmax(126px, 1fr) minmax(126px, 1fr) minmax(126px, 1fr) minmax(168px, 1.25fr) 74px; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 3px 8px; border: 0; border-bottom: 1px dashed rgba(44,53,49,0.5); background: transparent; text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
+.node-row { display: grid; grid-template-columns: 28px minmax(180px, 300px) 58px minmax(126px, 1fr) minmax(126px, 1fr) minmax(126px, 1fr) minmax(168px, 1.25fr) 74px; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 3px 8px; border: 0; border-bottom: 1px dashed rgba(44,53,49,0.5); background: transparent; text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
+/* Only the glyphs are selectable. The row is one wide grid and the NODE
+   column is the widest of them, so a drag — or a double-click just past a
+   short name — used to paint a selection block across a few hundred pixels of
+   nothing. Everything that is not a value opts out; the values opt back in. */
+.node-row { user-select: none; }
+.node-row .node-name-text,
+.node-row .node-region,
+.node-row .meter-value,
+.node-row .node-net,
+.node-row .node-uptime { user-select: text; }
 .node-row:hover { background: rgba(67,240,138,0.055); }
 /* Grid items default to min-width:auto; a long node name would otherwise
    widen its column and squeeze the CPU meter on narrow screens. */
@@ -136,7 +146,10 @@ a:hover { text-decoration: underline; }
 .node-row-head:hover { background: transparent; }
 .row-index { color: var(--dim); }
 .is-selected .row-index { color: var(--green); }
-.node-name { display: flex; align-items: center; gap: 8px; color: var(--bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Hug the glyphs: the column is wider than most names, and a full-width box
+   would make that slack part of the selectable (and hoverable) text run. */
+.node-name { display: flex; align-items: center; gap: 8px; justify-self: start; max-width: 100%; color: var(--bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.node-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .status-dot { color: var(--green); font-size: 10px; }
 .is-offline .status-dot { color: var(--dim); }
 .is-offline .node-name { color: var(--muted); }
@@ -296,8 +309,12 @@ a:hover { text-decoration: underline; }
   min-height: var(--lh, 19px);
   padding: 0;
   background-image: none;
-  /* Columns snap to whole characters, so every value starts on a cell edge. */
-  grid-template-columns: 3ch minmax(20ch, 1.6fr) 6ch 13ch 13ch 13ch 19ch 9ch;
+  /* Columns snap to whole characters, so every value starts on a cell edge.
+     NODE is capped: names are short, and letting it take all the free space
+     left a hole in the middle of every row the width of a paragraph. The
+     slack goes to the numeric columns instead, where it just reads as
+     breathing room on either side of a meter. */
+  grid-template-columns: 3ch minmax(18ch, 24ch) 6ch minmax(12ch, 1fr) minmax(12ch, 1fr) minmax(12ch, 1fr) minmax(18ch, 1.2fr) minmax(8ch, 0.5fr);
   gap: 1ch;
 }
 /* The char grid already fits its columns; the pixel min-width would force a
@@ -356,6 +373,9 @@ a:hover { text-decoration: underline; }
    have to be restated here or hidden columns leave the rows mis-aligned. */
 @media (max-width: 900px) {
   [data-char-mode="on"] .node-row { grid-template-columns: 3ch minmax(12ch, 1.6fr) 6ch minmax(11ch, 1fr) minmax(11ch, 1fr); }
+  /* Stacked, the band is two lines tall and NETWORK fills both of them; centring
+     the label against that block keeps the four labels on an even rhythm. */
+  [data-char-mode="on"] .overview-row.is-split .summary-grid > div { align-items: center; }
 }
 @media (max-width: 560px) {
   [data-char-mode="on"] .node-row { grid-template-columns: 2ch minmax(9ch, 1fr) minmax(10ch, 1fr); }

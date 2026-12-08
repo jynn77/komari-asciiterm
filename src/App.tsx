@@ -170,7 +170,12 @@ export default function App() {
                 right={<span>{clusters.length} regions · drag to orbit</span>}
                 className="globe-panel"
               >
-                <CharGlobe clusters={clusters} style={config.globe_style} rows={GLOBE_ROWS} />
+                <CharGlobe
+                  clusters={clusters}
+                  style={config.globe_style}
+                  leaders={config.globe_leaders}
+                  rows={GLOBE_ROWS}
+                />
               </TerminalPanel>
             )}
           </div>

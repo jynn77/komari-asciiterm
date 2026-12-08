@@ -17,6 +17,7 @@ export type Config = {
   char_mode: boolean
   globe: boolean
   globe_style: "lines" | "dots"
+  globe_leaders: boolean
   crt: boolean
   koi_follow: boolean
 }
