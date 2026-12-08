@@ -5,7 +5,7 @@
     "zh-CN": "全字符终端风格 Komari 主题：等宽框线面板、字符进度条、三网延迟字符网格、可旋转的节点地球（默认字符点阵星球，可切换线状图纸画法，标签引线可单独关闭）、xiao.sh 同款灵鲤水面，并可切换内容与字符共融的全字符模式。",
     "en": "An all-character terminal theme for Komari: monospace panels, ASCII meters, latency glyph grids, a rotatable node globe (a dot-matrix planet by default, with a blueprint wireframe style and optional leader labels), a living koi pond, and a full-character mode where content and glyphs share one grid."
   },
-  "version": "1.5.2",
+  "version": "1.6.0",
   "author": "jynn77",
   "url": "https://github.com/jynn77/komari-asciiterm",
   "preview": "preview.png",

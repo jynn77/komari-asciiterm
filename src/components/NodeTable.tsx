@@ -12,12 +12,28 @@ function charTone(n: Node): number {
   return 1
 }
 
+/**
+ * Names are a mix of `hk-01`, `新加坡` and `德-法兰克福`, so the collator is
+ * told to be numeric (`hk-2` before `hk-10`) and to read han characters by
+ * pinyin rather than by code point.
+ */
+const collator = new Intl.Collator("zh-Hans-CN", { numeric: true, sensitivity: "base" })
+
+type SortKey = "weight" | "name" | "country"
+
+const SORTS: { key: SortKey; label: string; hint: string }[] = [
+  { key: "weight", label: "default", hint: "后台顺序：在线优先，再按权重" },
+  { key: "name", label: "name", hint: "按名字排序（拼音）" },
+  { key: "country", label: "reg", hint: "按国家/地区排序" },
+]
+
 export function NodeTable({ nodes, onSelect, selectedId }: {
   nodes: Node[]
   onSelect: (id: number) => void
   selectedId?: number
 }) {
   const [query, setQuery] = useState("")
+  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "weight", desc: false })
   // Where the pointer went down, so a drag can be told apart from a click.
   const press = useRef<{ x: number; y: number } | null>(null)
   const filtered = useMemo(() => {
@@ -25,6 +41,20 @@ export function NodeTable({ nodes, onSelect, selectedId }: {
     if (!q) return nodes
     return nodes.filter((n) => [n.name, n.group, n.country, n.os, n.cpu_name].some((v) => (v ?? "").toLowerCase().includes(q)))
   }, [nodes, query])
+  const rows = useMemo(() => {
+    const dir = sort.desc ? -1 : 1
+    const cmp = (a: Node, b: Node) => {
+      if (sort.key === "name") return collator.compare(a.name, b.name)
+      if (sort.key === "country") return collator.compare(a.country || "\uffff", b.country || "\uffff")
+      // Same rule as Komari's own UI: online first, then `weight` ascending,
+      // then id. `/api/nodes` hands the nodes over in database order, which is
+      // why the bare list never matched the admin panel.
+      if (a.online !== b.online) return a.online ? -1 : 1
+      return a.sort - b.sort || a.id - b.id
+    }
+    return [...filtered].sort((a, b) => cmp(a, b) * dir)
+  }, [filtered, sort])
+  const pick = (key: SortKey) => setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: false }))
 
   return (
     <div className="node-table-wrap">
@@ -32,13 +62,32 @@ export function NodeTable({ nodes, onSelect, selectedId }: {
         <span className="muted">filter</span>
         <span className="prompt">&gt;</span>
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="name / region / group / os" aria-label="筛选节点" />
-        <span className="toolbar-count">{filtered.length}/{nodes.length}</span>
+        <span className="sort-group" role="group" aria-label="排序">
+          <span className="muted">sort</span>
+          {SORTS.map((s) => {
+            const active = sort.key === s.key
+            return (
+              <button
+                type="button"
+                key={s.key}
+                className={`sort-btn${active ? " is-active" : ""}`}
+                aria-pressed={active}
+                onClick={() => pick(s.key)}
+                title={s.hint}
+              >
+                {s.label}
+                {active && <i className="sort-arrow">{sort.desc ? "↓" : "↑"}</i>}
+              </button>
+            )
+          })}
+        </span>
+        <span className="toolbar-count">{rows.length}/{nodes.length}</span>
       </div>
       <div className="node-table" role="table" aria-label="节点列表">
         <div className="node-row node-row-head" role="row">
-          <span>#</span><span>NODE</span><span className="col-reg">REG</span><span>CPU</span><span className="col-mem">MEM</span><span className="col-disk">DISK</span><span className="col-net">NET ↓/↑</span><span className="col-up">UP</span>
+          <span className="col-idx">#</span><span className="col-node">REG NODE</span><span className="col-cpu">CPU</span><span className="col-mem">MEM</span><span className="col-disk">DISK</span><span className="col-net">NET ↓/↑</span><span className="col-up">UP TIME</span>
         </div>
-        {filtered.map((n, i) => {
+        {rows.map((n, i) => {
           const m = n.metrics
           const cpu = m?.cpu ?? 0
           const mem = percent(m?.mem_used, m?.mem_total || n.mem_total)
@@ -63,13 +112,13 @@ export function NodeTable({ nodes, onSelect, selectedId }: {
               }}
               title={`${n.name} · ${n.online ? "在线" : "离线"}`}
             >
-              <span className="row-index">{selectedId === n.id ? ">" : pad(String(i + 1), 2)}</span>
-              <span className="node-name">
+              <span className="row-index col-idx">{selectedId === n.id ? ">" : pad(String(i + 1), 2)}</span>
+              <span className="node-name col-node">
+                <span className="node-region col-reg">[{n.country || "??"}]</span>
                 <span className="status-dot">{n.online ? "●" : "○"}</span>
                 <span className="node-name-text">{truncate(n.name, 24)}</span>
               </span>
-              <span className="node-region col-reg">[{n.country || "??"}]</span>
-              <span className="node-meter">
+              <span className="node-meter col-cpu">
                 <Bar value={cpu} width={7} tone={n.online ? toneFor(cpu) : "muted"} />
                 <span className="meter-value">{n.online ? `${Math.round(cpu)}%` : "—"}</span>
               </span>

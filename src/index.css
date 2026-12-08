@@ -122,15 +122,22 @@ a:hover { text-decoration: underline; }
 }
 .char-globe-canvas { display: block; cursor: grab; touch-action: none; }
 .char-globe-canvas:active { cursor: grabbing; }
-.table-toolbar { display: flex; align-items: center; gap: 8px; padding: 2px 0 10px; color: var(--muted); }
+.table-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 2px 0 10px; color: var(--muted); }
 .table-toolbar input { flex: 1; min-width: 120px; border: 0; border-bottom: 1px dashed var(--line); outline: none; background: transparent; color: var(--bright); padding: 2px 4px; }
 .table-toolbar input:focus { border-color: var(--green); }
 .table-toolbar input::placeholder { color: var(--dim); }
 .prompt { color: var(--green); }
 .toolbar-count { color: var(--dim); font-variant-numeric: tabular-nums; }
+/* Sort keys read as a row of slash-separated words, not buttons: the toolbar is
+   already a command line, and a boxed control would be the only frame in it. */
+.sort-group { display: flex; align-items: center; gap: 3px; color: var(--dim); }
+.sort-btn { border: 0; padding: 1px 3px; background: transparent; color: var(--muted); font: inherit; font-size: 11px; letter-spacing: 0.05em; cursor: pointer; }
+.sort-btn:hover { color: var(--bright); }
+.sort-btn.is-active { color: var(--green); }
+.sort-arrow { font-style: normal; margin-left: 2px; font-size: 9px; }
 .node-table-wrap { overflow-x: auto; padding-bottom: 2px; }
 .node-table { min-width: 1020px; }
-.node-row { display: grid; grid-template-columns: 28px minmax(180px, 300px) 58px minmax(126px, 1fr) minmax(126px, 1fr) minmax(126px, 1fr) minmax(168px, 1.25fr) 74px; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 3px 8px; border: 0; border-bottom: 1px dashed rgba(44,53,49,0.5); background: transparent; text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
+.node-row { display: grid; grid-template-columns: 28px minmax(180px, 300px) minmax(126px, 1fr) minmax(126px, 1fr) minmax(126px, 1fr) minmax(168px, 1.25fr) 74px; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 3px 8px; border: 0; border-bottom: 1px dashed rgba(44,53,49,0.5); background: transparent; text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
 /* The whole row is selectable: a partial opt-in per value turned out to be
    unreliable across the row's spans and buttons, and selecting a name is the
    common case anyway. A drag that ends in a selection still does not navigate —
@@ -151,7 +158,7 @@ a:hover { text-decoration: underline; }
 .status-dot { color: var(--green); font-size: 10px; }
 .is-offline .status-dot { color: var(--dim); }
 .is-offline .node-name { color: var(--muted); }
-.node-region { color: var(--muted); }
+.node-region { color: var(--muted); flex: 0 0 auto; }
 .node-meter { display: flex; align-items: center; gap: 7px; }
 .meter-value { width: 34px; color: var(--muted); font-size: 12px; text-align: right; }
 .node-net { color: var(--muted); white-space: nowrap; font-size: 12px; }
@@ -239,7 +246,7 @@ a:hover { text-decoration: underline; }
   .footer-credit { margin-left: auto; }
   /* Drop the wide columns instead of forcing a 1020px horizontal scroll. */
   .node-table { min-width: 0; }
-  .node-row { grid-template-columns: 24px minmax(120px, 1.6fr) 46px minmax(104px, 1fr) minmax(104px, 1fr); gap: 6px; padding-inline: 4px; }
+  .node-row { grid-template-columns: 24px minmax(120px, 1.6fr) minmax(104px, 1fr) minmax(104px, 1fr); gap: 6px; padding-inline: 4px; }
   .col-disk, .col-net, .col-up { display: none; }
   .node-meter .ascii-bar { font-size: 11px; }
   .meter-value { width: 30px; font-size: 11px; }
@@ -318,13 +325,55 @@ a:hover { text-decoration: underline; }
   min-height: var(--lh, 19px);
   padding: 0;
   background-image: none;
-  /* Columns are sized to their content and follow one another: growing them to
-     fill the panel turned every row into a full-bleed band of meters, and
-     spreading the leftover into the gutters left UP stranded at the far edge.
-     The empty last track keeps the row full width (hover, halo) while the line
-     of values simply ends where the data ends. */
-  grid-template-columns: 3ch minmax(16ch, 22ch) 6ch 11ch 11ch 11ch 18ch 7ch minmax(0, 1fr);
+  /* Three groups separated by empty tracks: index · name + region · the three
+     meters · net · uptime. The meters keep their natural width — a row of three
+     gauges reads as one cluster, and stretching them turned the row into a
+     full-bleed band. Everything left over goes into the air *between* groups,
+     so a wide window looks laid out instead of crammed against the left edge,
+     and UP TIME closes the line as a real column instead of trailing off. The
+     region rides inside the name cell: as its own column it was pinned to the
+     far edge of a wide NODE track, leaving a hole between a short name and
+     `[HK]`. */
+  --t-meter: 11ch;
+  --t-air: 0px;
+  --t-node: minmax(18ch, 2.4fr);
+  --t-net: minmax(18ch, 1.6fr);
+  --t-up: 9ch;
+  grid-template-columns:
+    3ch                          /* #        */
+    var(--t-node)                /* NODE     */
+    var(--t-meter)               /* CPU      */
+    var(--t-meter)               /* MEM      */
+    var(--t-meter)               /* DISK     */
+    minmax(var(--t-air), 1.1fr)  /* ·        */
+    var(--t-net)                 /* NET      */
+    minmax(var(--t-air), 1fr)    /* ·        */
+    var(--t-up);                 /* UP TIME  */
   column-gap: 2ch;
+}
+/* The tracks are explicit, so every cell is pinned to one: the empty ones in
+   between are what carries the breathing room. Below 900px the narrow
+   templates take over and the row falls back to auto placement. */
+@media (min-width: 901px) {
+  [data-char-mode="on"] .col-idx { grid-column: 1; }
+  [data-char-mode="on"] .col-node { grid-column: 2; }
+  [data-char-mode="on"] .col-cpu { grid-column: 3; }
+  [data-char-mode="on"] .col-mem { grid-column: 4; }
+  [data-char-mode="on"] .col-disk { grid-column: 5; }
+  [data-char-mode="on"] .col-net { grid-column: 7; }
+  [data-char-mode="on"] .col-up { grid-column: 9; text-align: right; }
+}
+/* Narrow laptops: the nine tracks still have to fit, so the meters give up a
+   character each and the gutters close up. Same track count, so the placement
+   above keeps working. */
+@media (min-width: 901px) and (max-width: 1040px) {
+  [data-char-mode="on"] .node-row {
+    --t-meter: 10ch;
+    --t-node: minmax(22ch, 2.4fr);
+    --t-net: minmax(14ch, 1.6fr);
+    --t-up: 8ch;
+    column-gap: 1ch;
+  }
 }
 /* The char grid already fits its columns; the pixel min-width would force a
    horizontal scrollbar at 1024px. */
@@ -404,11 +453,13 @@ a:hover { text-decoration: underline; }
 /* The char-mode grid above out-specifies the responsive column rules, so they
    have to be restated here or hidden columns leave the rows mis-aligned. */
 @media (max-width: 900px) {
-  [data-char-mode="on"] .node-row { grid-template-columns: 3ch minmax(12ch, 1.6fr) 6ch minmax(11ch, 1fr) minmax(11ch, 1fr); }
+  /* The meters keep their width here too and the name absorbs the slack —
+     stretched meter tracks pushed MEM a third of a screen away from CPU. */
+  [data-char-mode="on"] .node-row { grid-template-columns: 3ch minmax(12ch, 1fr) 11ch 11ch; }
   /* Stacked, the band is two lines tall and NETWORK fills both of them; centring
      the label against that block keeps the four labels on an even rhythm. */
   [data-char-mode="on"] .overview-row.is-split .summary-grid > div { align-items: center; }
 }
 @media (max-width: 560px) {
-  [data-char-mode="on"] .node-row { grid-template-columns: 2ch minmax(9ch, 1fr) minmax(10ch, 1fr); }
+  [data-char-mode="on"] .node-row { grid-template-columns: 2ch minmax(9ch, 1fr) 10ch; }
 }

@@ -13,6 +13,7 @@
 - 实时数据：Komari `/api/nodes` + `/api/clients` WebSocket，断线自动重连与轮询兜底
 - 键盘操作：`↑↓` 选择节点，`Enter` 打开，`Esc` 返回
 - 窄屏自动精简表格列（900px / 560px），无需横向滚动
+- 节点列表：列按 `REG NODE → CPU / MEM / DISK → NET → UP TIME` 分组，宽屏下余量只分给组间；支持排序 `default`（与后台一致的权重顺序，在线优先）/ `name`（拼音）/ `reg`（国家），点同一键切换正逆序。`/api/nodes` 本身按数据库顺序返回，所以默认排序在前端按 `weight` 重算，才和后台列表一致
 - 深色 CRT 扫描线与暗角效果，可在后台单独关闭
 
 ## 两种渲染方式

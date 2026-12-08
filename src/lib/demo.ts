@@ -56,14 +56,14 @@ const base = {
 }
 
 export const demoNodes: Node[] = [
-  { ...base, id: 1, name: "hk-01 · 香港", country: "HK", group: "亚太", online: true, mem_total: 8 * 1024 ** 3, swap_total: 4 * 1024 ** 3, disk_total: 80 * 1024 ** 3, metrics: metrics(23, 3.2 * 1024 ** 3, 8 * 1024 ** 3, 31 * 1024 ** 3, 80 * 1024 ** 3, 12_400_000, 3_100_000, 90061) },
-  { ...base, id: 2, name: "sg-02 · 新加坡", country: "SG", group: "亚太", online: true, mem_total: 4 * 1024 ** 3, swap_total: 2 * 1024 ** 3, disk_total: 40 * 1024 ** 3, metrics: metrics(67, 2.8 * 1024 ** 3, 4 * 1024 ** 3, 18 * 1024 ** 3, 40 * 1024 ** 3, 8_200_000, 1_700_000, 3660) },
-  { ...base, id: 3, name: "jp-03 · 东京", country: "JP", group: "亚太", online: true, mem_total: 16 * 1024 ** 3, swap_total: 8 * 1024 ** 3, disk_total: 160 * 1024 ** 3, metrics: metrics(41, 7.1 * 1024 ** 3, 16 * 1024 ** 3, 64 * 1024 ** 3, 160 * 1024 ** 3, 21_500_000, 5_400_000, 172800) },
-  { ...base, id: 4, name: "us-04 · 洛杉矶", country: "US", group: "美洲", online: true, mem_total: 8 * 1024 ** 3, swap_total: 4 * 1024 ** 3, disk_total: 80 * 1024 ** 3, metrics: metrics(88, 6.9 * 1024 ** 3, 8 * 1024 ** 3, 52 * 1024 ** 3, 80 * 1024 ** 3, 5_600_000, 2_200_000, 604800) },
-  { ...base, id: 5, name: "de-05 · 法兰克福", country: "DE", group: "欧洲", online: true, mem_total: 4 * 1024 ** 3, swap_total: 2 * 1024 ** 3, disk_total: 40 * 1024 ** 3, metrics: metrics(12, 1.1 * 1024 ** 3, 4 * 1024 ** 3, 9 * 1024 ** 3, 40 * 1024 ** 3, 3_400_000, 900_000, 2592000) },
-  { ...base, id: 6, name: "uk-06 · 伦敦", country: "GB", group: "欧洲", online: false, mem_total: 8 * 1024 ** 3, swap_total: 4 * 1024 ** 3, disk_total: 80 * 1024 ** 3, metrics: null },
-  { ...base, id: 7, name: "kr-07 · 首尔", country: "KR", group: "亚太", online: true, mem_total: 8 * 1024 ** 3, swap_total: 4 * 1024 ** 3, disk_total: 80 * 1024 ** 3, metrics: metrics(35, 4.4 * 1024 ** 3, 8 * 1024 ** 3, 22 * 1024 ** 3, 80 * 1024 ** 3, 9_800_000, 2_800_000, 432000) },
-  { ...base, id: 8, name: "ca-08 · 多伦多", country: "CA", group: "美洲", online: true, mem_total: 16 * 1024 ** 3, swap_total: 8 * 1024 ** 3, disk_total: 160 * 1024 ** 3, metrics: metrics(54, 9.2 * 1024 ** 3, 16 * 1024 ** 3, 71 * 1024 ** 3, 160 * 1024 ** 3, 7_100_000, 1_900_000, 1209600) },
+  { ...base, id: 1, sort: 10, name: "hk-01 · 香港", country: "HK", group: "亚太", online: true, mem_total: 8 * 1024 ** 3, swap_total: 4 * 1024 ** 3, disk_total: 80 * 1024 ** 3, metrics: metrics(23, 3.2 * 1024 ** 3, 8 * 1024 ** 3, 31 * 1024 ** 3, 80 * 1024 ** 3, 12_400_000, 3_100_000, 90061) },
+  { ...base, id: 2, sort: 60, name: "sg-02 · 新加坡", country: "SG", group: "亚太", online: true, mem_total: 4 * 1024 ** 3, swap_total: 2 * 1024 ** 3, disk_total: 40 * 1024 ** 3, metrics: metrics(67, 2.8 * 1024 ** 3, 4 * 1024 ** 3, 18 * 1024 ** 3, 40 * 1024 ** 3, 8_200_000, 1_700_000, 3660) },
+  { ...base, id: 3, sort: 20, name: "jp-03 · 东京", country: "JP", group: "亚太", online: true, mem_total: 16 * 1024 ** 3, swap_total: 8 * 1024 ** 3, disk_total: 160 * 1024 ** 3, metrics: metrics(41, 7.1 * 1024 ** 3, 16 * 1024 ** 3, 64 * 1024 ** 3, 160 * 1024 ** 3, 21_500_000, 5_400_000, 172800) },
+  { ...base, id: 4, sort: 80, name: "us-04 · 洛杉矶", country: "US", group: "美洲", online: true, mem_total: 8 * 1024 ** 3, swap_total: 4 * 1024 ** 3, disk_total: 80 * 1024 ** 3, metrics: metrics(88, 6.9 * 1024 ** 3, 8 * 1024 ** 3, 52 * 1024 ** 3, 80 * 1024 ** 3, 5_600_000, 2_200_000, 604800) },
+  { ...base, id: 5, sort: 30, name: "de-05 · 法兰克福", country: "DE", group: "欧洲", online: true, mem_total: 4 * 1024 ** 3, swap_total: 2 * 1024 ** 3, disk_total: 40 * 1024 ** 3, metrics: metrics(12, 1.1 * 1024 ** 3, 4 * 1024 ** 3, 9 * 1024 ** 3, 40 * 1024 ** 3, 3_400_000, 900_000, 2592000) },
+  { ...base, id: 6, sort: 70, name: "uk-06 · 伦敦", country: "GB", group: "欧洲", online: false, mem_total: 8 * 1024 ** 3, swap_total: 4 * 1024 ** 3, disk_total: 80 * 1024 ** 3, metrics: null },
+  { ...base, id: 7, sort: 40, name: "kr-07 · 首尔", country: "KR", group: "亚太", online: true, mem_total: 8 * 1024 ** 3, swap_total: 4 * 1024 ** 3, disk_total: 80 * 1024 ** 3, metrics: metrics(35, 4.4 * 1024 ** 3, 8 * 1024 ** 3, 22 * 1024 ** 3, 80 * 1024 ** 3, 9_800_000, 2_800_000, 432000) },
+  { ...base, id: 8, sort: 50, name: "ca-08 · 多伦多", country: "CA", group: "美洲", online: true, mem_total: 16 * 1024 ** 3, swap_total: 8 * 1024 ** 3, disk_total: 160 * 1024 ** 3, metrics: metrics(54, 9.2 * 1024 ** 3, 16 * 1024 ** 3, 71 * 1024 ** 3, 160 * 1024 ** 3, 7_100_000, 1_900_000, 1209600) },
 ]
 
 // ---------------------------------------------------------------------------
