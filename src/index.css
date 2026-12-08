@@ -76,6 +76,41 @@ a:hover { text-decoration: underline; }
 .summary-note { color: var(--muted); font-size: 11px; }
 
 .terminal-main { min-height: 320px; }
+
+/* ---- node globe ------------------------------------------------------- */
+.globe-panel { margin-bottom: 14px; }
+.globe-layout { display: flex; align-items: center; gap: 22px; }
+.char-globe {
+  flex: 0 0 34%;
+  min-width: 240px;
+  max-width: 420px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.char-globe-canvas { display: block; cursor: grab; touch-action: none; }
+.char-globe-canvas:active { cursor: grabbing; }
+.globe-side { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+.globe-regions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px 22px;
+  align-content: center;
+}
+.globe-region {
+  display: grid;
+  grid-template-columns: 46px 10ch 40px;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.globe-code { color: var(--muted); }
+.globe-bar { color: var(--green); white-space: pre; letter-spacing: -0.06em; }
+.globe-region.is-off .globe-bar { color: var(--line); }
+.globe-region.is-off .globe-code { color: var(--dim); }
+.globe-count { color: var(--muted); text-align: right; font-size: 12px; }
+.globe-hint { color: var(--dim); font-size: 11px; }
 .table-toolbar { display: flex; align-items: center; gap: 8px; padding: 2px 0 10px; color: var(--muted); }
 .table-toolbar input { flex: 1; min-width: 120px; border: 0; border-bottom: 1px dashed var(--line); outline: none; background: transparent; color: var(--bright); padding: 2px 4px; }
 .table-toolbar input:focus { border-color: var(--green); }
@@ -156,6 +191,11 @@ a:hover { text-decoration: underline; }
   .terminal-header { align-items: flex-start; flex-direction: column; gap: 10px; }
   .header-status { width: 100%; justify-content: space-between; gap: 10px; }
   .summary-grid { grid-template-columns: 1fr 1fr; }
+  /* Stacked: stretch or the region list collapses to its intrinsic width and
+     the water shows through beside it. */
+  .globe-layout { flex-direction: column; align-items: stretch; gap: 10px; }
+  .char-globe { flex: none; width: 100%; max-width: 420px; margin-inline: auto; }
+  .globe-regions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .detail-grid { grid-template-columns: 1fr; }
   .terminal-footer { flex-wrap: wrap; gap: 6px 14px; }
   .footer-message { order: 3; flex-basis: 100%; text-align: left; }
@@ -175,6 +215,7 @@ a:hover { text-decoration: underline; }
   .ascii-logo { font-size: 13px; }
   .brand-sub { font-size: 11px; max-width: 100%; }
   .term-panel-body { padding-inline: 8px; }
+  .globe-regions { grid-template-columns: minmax(0, 1fr); }
   .resource-row { grid-template-columns: 36px 1fr 38px; }
   .resource-row .sparkline { display: none; }
   .ping-line { grid-template-columns: 70px minmax(0,1fr) 52px; }
@@ -266,6 +307,10 @@ a:hover { text-decoration: underline; }
 [data-char-mode="on"] .table-toolbar input { border-bottom-color: var(--frame, #4d7360); }
 [data-char-mode="on"] .sparkline { opacity: 1; letter-spacing: 0; }
 [data-char-mode="on"] .bar-empty { color: #2f4a3e !important; }
+/* The globe already lives on the shared grid; only its chrome needs to snap. */
+[data-char-mode="on"] .globe-panel { margin-bottom: var(--lh, 19px); }
+[data-char-mode="on"] .globe-region { line-height: var(--lh, 19px); }
+[data-char-mode="on"] .globe-bar { color: var(--green); }
 
 /* The char-mode grid above out-specifies the responsive column rules, so they
    have to be restated here or hidden columns leave the rows mis-aligned. */

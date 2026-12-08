@@ -6,6 +6,7 @@
 
 - 全字符终端界面：块字标题、框线面板、字符进度条、迷你走势图
 - **全字符模式**（默认开启）：内容与水面共用同一张字符网格，字符绕开文字流动、面板框线由字符绘制、节点状态染色周围字符；可在设置中关闭回到卡片式面板
+- **节点地图地球**：正交投影 + 字符点阵画出大陆，节点按国家聚簇标在球面上，自动缓慢自转，拖动可换视角
 - xiao.sh 同款灵鲤水面背景：Worley 噪声水面、游动尾流、点击追逐
 - 三网延迟字符网格：`·` 无数据、`░` <100ms、`▒` 100–250ms、`▓` ≥250ms、`█` 超时，支持 1 / 6 / 24 小时
 - 节点详情：系统、资源、网络、套餐与延迟面板
@@ -51,6 +52,7 @@ https://github.com/jynn77/komari-asciiterm
 | `ping_hours` | `1` | 延迟范围 `1` / `6` / `24` 小时 |
 | `char_mode` | 开 | 全字符模式：内容与字符共用同一网格，字符绕开文字流动；关闭回到面板模式 |
 | `pond` | 开 | xiao.sh 同款字符水面与锦鲤，关闭后为纯终端黑底 |
+| `globe` | 开 | 节点地图地球：按国家聚簇标出节点，拖动旋转视角；关闭后不显示该面板 |
 | `crt` | 开 | 扫描线与暗角效果，关闭后画面更清晰 |
 | `koi_follow` | 开 | 点击水面任意位置，灵鲤游向该点 |
 
@@ -89,12 +91,26 @@ npm run pack:komari
 
 打包产物为 `komari-asciiterm-theme.zip`，ZIP 根目录包含 `komari-theme.json`、`preview.png` 和 `dist/`。
 
+## 节点地图地球
+
+首页 `NODE GLOBE` 面板里的球体是**字符画出来的**：正交投影把经纬度压到球面上，再逐格反投影回经纬度，查一张 1° 精度的陆海位图决定这一格是大陆还是海洋。大陆用 `•` 铺满，经纬网用极暗的 `.`，球缘是一圈 `·`，节点是 `●`（在线）/ `○`（离线）。
+
+几个实现要点：
+
+- **陆地是填充而不是描边**。1500 个轮廓顶点在这么粗的字符网格上只会散成噪点，填充后才能看出大陆。
+- **位图预烘焙**。每帧对多边形做点在多边形内测试太慢，跨日期变更线的大陆还需要裁剪；反过来「屏幕坐标 → 经纬度 → 查表」是 O(格子数) 的，而且天然处理接缝。多边形先按经度解缠（相邻顶点差超过 180° 就平移 ±360°），再用扫描线打进位图。
+- **子网格**。球用自己的 1/2 × 1/4 字符格（约 4.2 × 4.75 px），比页面网格细，接近正方形，点阵才均匀。
+- **不产生垃圾**。图层缓冲在实例上复用，每帧只做 `fill(0)` 和覆写；自转 15 fps，标签页隐藏时暂停。
+
+数据来源：[jacob-bytes/komari-theme-blueprint](https://github.com/jacob-bytes/komari-theme-blueprint) 的地图设计思路，世界轮廓来自其 vendor 的 [Komari-line-grid](https://github.com/DeterminantMatrix/Komari-line-grid)（MIT），国家中心坐标同样出自 blueprint（MIT）。
+
 ## 致谢
 
 - 视觉参考：[xiao.sh](https://xiao.sh/)
+- 地图地球的设计参考：[jacob-bytes/komari-theme-blueprint](https://github.com/jacob-bytes/komari-theme-blueprint)，世界轮廓数据经 [Komari-line-grid](https://github.com/DeterminantMatrix/Komari-line-grid)（MIT）
 - 灵鲤与水面引擎：[i098/ascii-koi](https://github.com/i098/ascii-koi) 与 [i098/ascii-pond](https://github.com/i098/ascii-pond)，Apache-2.0，已 vendor 到 `src/vendor/ascii-koi/`
 - Komari 数据适配层在本作者的 `komari-glyphscape` 项目基础上复用
 
 ## 许可证
 
-本项目采用 MIT License。`src/vendor/ascii-koi/` 遵循其上游 Apache-2.0 许可证。
+本项目采用 MIT License。`src/vendor/ascii-koi/` 遵循其上游 Apache-2.0 许可证；`src/vendor/globe/` 沿用上游 MIT 许可证。

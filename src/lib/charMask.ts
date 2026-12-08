@@ -156,7 +156,13 @@ export class CharMask {
       mark(new DOMRect(r.x, r.y, Math.min(r.width, (text.length + 1) * cw), r.height))
     }
 
-    // 3. Any remaining element that still paints a background or a border is
+    // 3. Blocks that paint their own glyph grid (the character globe) reserve
+    //    their whole box, otherwise the water threads between their cells.
+    for (const el of this.root.querySelectorAll<HTMLElement>("[data-char-block]")) {
+      mark(el.getBoundingClientRect())
+    }
+
+    // 4. Any remaining element that still paints a background or a border is
     //    solid, so the water must clear behind it too.
     for (const el of this.root.querySelectorAll<HTMLElement>("*")) {
       const s = el.style
@@ -165,7 +171,7 @@ export class CharMask {
       if (opaque) mark(el.getBoundingClientRect())
     }
 
-    // 4. Dilate: fill short gaps between words on the same line, and add a
+    // 5. Dilate: fill short gaps between words on the same line, and add a
     //    2-cell halo on either side. Halo cells inherit the row's data tone so
     //    node load can tint the water next to the row.
     for (let y = 0; y < rows; y += 1) {

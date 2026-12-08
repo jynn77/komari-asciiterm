@@ -39,6 +39,9 @@ export interface GridMetrics { cw: number; lh: number; font: string }
 // by the node row they belong to: 1 ok, 2 warn, 3 hot, 4 offline.
 const HALO_COLORS = ["", "#3f7a58", "#8a5a28", "#8f4230", "#4a5750"]
 const HALO_ALPHA = 0.74
+// [patch] Scene glyphs (the koi) are dimmed in full-character mode, where they
+// share the plane with the content instead of sitting behind panels.
+const SCENE_ALPHA = 0.55
 
 export interface MountOptions {
   // glyph size in CSS px (default 14)
@@ -193,6 +196,10 @@ export function mountPond(target: HTMLElement, options: MountOptions = {}): Pond
         const cell = cm ? cm.mask[y * cols + x] : 0;
         if (cell === 1) continue; // under a word: leave the background clean
         let g = scene.cell?.(x, y) ?? null;
+        // [patch] In full-character mode the fish are content too, so they are
+        // muted a step: a body of solid '#' covers a lot of cells and would
+        // otherwise out-shout the map and the panels sitting on top of it.
+        const fromScene = !!g;
         if (!g) {
           let b = 0;
           let v = 0;
@@ -217,6 +224,9 @@ export function mountPond(target: HTMLElement, options: MountOptions = {}): Pond
           const tone = cm!.tones[y * cols + x];
           ctx.globalAlpha = HALO_ALPHA;
           ctx.fillStyle = HALO_COLORS[tone] || g.color;
+        } else if (fromScene && cm) {
+          ctx.globalAlpha = SCENE_ALPHA;
+          ctx.fillStyle = g.color;
         } else {
           ctx.globalAlpha = 1;
           ctx.fillStyle = g.color;

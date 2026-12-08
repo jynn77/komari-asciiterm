@@ -5,7 +5,9 @@ import { measureCharGrid } from "@/lib/charGrid"
 import { cachedConfig, DEFAULTS, loadConfig, VERSION, type Config } from "@/lib/config"
 import { DEMO, demoNodes } from "@/lib/demo"
 import { bytes, clock, speed } from "@/lib/format"
+import { COUNTRY_COORDS } from "@/vendor/globe/country-coords"
 import { AsciiLogo } from "./components/AsciiLogo"
+import { CharGlobe } from "./components/CharGlobe"
 import { NodeDetail } from "./components/NodeDetail"
 import { NodeTable } from "./components/NodeTable"
 import { PondBackground } from "./components/PondBackground"
@@ -15,6 +17,9 @@ function readRoute(): number | null {
   const match = location.pathname.match(/^\/node\/(\d+)/)
   return match ? Number(match[1]) : null
 }
+
+/** Cells in a region's online meter. */
+const GLOBE_BAR = 10
 
 export default function App() {
   const live = useNodes(!DEMO)
@@ -99,6 +104,20 @@ export default function App() {
     }
   }, [list])
 
+  // Country rollup for the globe: one marker per ISO code, sized by node count.
+  const clusters = useMemo(() => {
+    const byCode = new Map<string, { code: string; online: number; total: number }>()
+    for (const node of list) {
+      const code = (node.country || "").toUpperCase()
+      if (!code || !COUNTRY_COORDS[code]) continue
+      const entry = byCode.get(code) ?? { code, online: 0, total: 0 }
+      entry.total += 1
+      if (node.online) entry.online += 1
+      byCode.set(code, entry)
+    }
+    return [...byCode.values()].sort((a, b) => b.total - a.total || a.code.localeCompare(b.code))
+  }, [list])
+
   return (
     <div className="terminal-app" data-char-mode={config.char_mode ? "on" : "off"}>
       <PondBackground show={config.pond} follow={config.koi_follow} charMode={config.char_mode} />
@@ -132,6 +151,39 @@ export default function App() {
               <div><span className="summary-label">NETWORK</span><b className="tone-ok">↓ {speed(summary.rx)}</b><b className="tone-warn">↑ {speed(summary.tx)}</b></div>
               <div><span className="summary-label">TRAFFIC</span><b>{bytes(summary.traffic)}</b><span className="summary-note">cumulative</span></div>
               <div><span className="summary-label">STATUS</span><b className={error ? "tone-hot" : "tone-ok"}>{error ? "RETRYING" : "CONNECTED"}</b><span className="summary-note">/api/clients</span></div>
+            </div>
+          </TerminalPanel>
+        )}
+
+        {/* Overview only: a node page is about that one node, not the map. */}
+        {config.globe && !activeNode && clusters.length > 0 && (
+          <TerminalPanel
+            title="NODE GLOBE"
+            right={<span>drag to orbit</span>}
+            className="globe-panel"
+          >
+            <div className="globe-layout">
+              <CharGlobe clusters={clusters} />
+              <div className="globe-side">
+                <div className="globe-regions" data-char-block>
+                  {clusters.map((c) => {
+                    const filled = c.total ? Math.round((c.online / c.total) * GLOBE_BAR) : 0
+                    return (
+                      <div key={c.code} className={`globe-region ${c.online ? "" : "is-off"}`}>
+                        <span className="globe-code">[{c.code}]</span>
+                        <span className="globe-bar">
+                          {"\u2588".repeat(filled)}
+                          {"\u2591".repeat(GLOBE_BAR - filled)}
+                        </span>
+                        <span className="globe-count">{c.online}/{c.total}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+                <div className="globe-hint">
+                  {clusters.length} regions · {summary.online}/{summary.total} nodes mapped
+                </div>
+              </div>
             </div>
           </TerminalPanel>
         )}

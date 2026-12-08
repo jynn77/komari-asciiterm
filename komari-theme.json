@@ -2,10 +2,10 @@
   "name": { "zh-CN": "komari-asciiterm", "en": "komari-asciiterm" },
   "short": "asciiterm",
   "description": {
-    "zh-CN": "全字符终端风格 Komari 主题：等宽框线面板、字符进度条、三网延迟字符网格、xiao.sh 同款灵鲤水面，并可切换内容与字符共融的全字符模式。",
-    "en": "An all-character terminal theme for Komari: monospace panels, ASCII meters, latency glyph grids, a living koi pond, and a full-character mode where content and glyphs share one grid."
+    "zh-CN": "全字符终端风格 Komari 主题：等宽框线面板、字符进度条、三网延迟字符网格、可旋转的节点地图地球、xiao.sh 同款灵鲤水面，并可切换内容与字符共融的全字符模式。",
+    "en": "An all-character terminal theme for Komari: monospace panels, ASCII meters, latency glyph grids, a rotatable node globe, a living koi pond, and a full-character mode where content and glyphs share one grid."
   },
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "jynn77",
   "url": "https://github.com/jynn77/komari-asciiterm",
   "preview": "preview.png",
@@ -56,6 +56,11 @@
         "key": "pond", "type": "switch", "default": true,
         "name": { "zh-CN": "显示灵鲤水面", "en": "Show koi pond" },
         "help": "xiao.sh 同款字符水面与锦鲤背景，关闭后为纯终端黑底"
+      },
+      {
+        "key": "globe", "type": "switch", "default": true,
+        "name": { "zh-CN": "节点地图地球", "en": "Node globe map" },
+        "help": "按国家聚簇把节点标记在字符点阵地球上，可与水面同网格叠加；拖动可旋转视角"
       },
       {
         "key": "crt", "type": "switch", "default": true,

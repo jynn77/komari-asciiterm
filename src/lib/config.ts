@@ -15,6 +15,7 @@ export type Config = {
   ping_hours: "1" | "6" | "24"
   pond: boolean
   char_mode: boolean
+  globe: boolean
   crt: boolean
   koi_follow: boolean
 }
