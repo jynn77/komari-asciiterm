@@ -163,7 +163,7 @@ export default function App() {
             className="globe-panel"
           >
             <div className="globe-layout">
-              <CharGlobe clusters={clusters} />
+              <CharGlobe clusters={clusters} style={config.globe_style} />
               <div className="globe-side">
                 <div className="globe-regions" data-char-block>
                   {clusters.map((c) => {

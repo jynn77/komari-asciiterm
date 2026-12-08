@@ -16,6 +16,7 @@ export type Config = {
   pond: boolean
   char_mode: boolean
   globe: boolean
+  globe_style: "lines" | "dots"
   crt: boolean
   koi_follow: boolean
 }

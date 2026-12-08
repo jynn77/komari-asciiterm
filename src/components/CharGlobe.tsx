@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef } from "react"
 import { charMetrics } from "@/lib/charGrid"
 import {
   createGlobeGrid,
-  GLYPH_CHARS,
-  GLYPH_COLORS,
-  GLYPH_NODE_OFF,
+  GLOBE_GLYPHS,
+  LAYER_NODE_OFF,
   paintGlobe,
   viewportStatus,
   type GlobeCluster,
+  type GlobeStyle,
 } from "@/lib/charGlobe"
 
 const FONT_STACK = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
@@ -17,15 +17,19 @@ const FONT_STACK = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
  *
  * The split is asymmetric on purpose: a character cell is 8.4 x 19 px, so
  * halving the width and quartering the height lands on ~4.2 x 4.75 px
- * sub-cells — near enough to square that the land reads as an even dot matrix
- * instead of horizontal scan lines.
+ * sub-cells — near enough to square that both the land fill and the stippled
+ * coastline read as even lines instead of horizontal scan lines.
  */
 const SUBDIV_X = 2
 const SUBDIV_Y = 4
 /** Glyph size for the sub-grid. Slightly wider than a cell; a dot cannot collide. */
-const SUB_FONT = 6
+const SUB_FONT = 5
 /** Nodes are drawn a step larger so a single marker is still findable. */
 const NODE_FONT = 9
+/** Callout labels sit outside the sphere at page-caption size. */
+const LABEL_FONT = 10
+const LABEL_ON = "rgba(214,238,226,0.94)"
+const LABEL_OFF = "rgba(128,146,138,0.78)"
 /** Longitude drift per second while idle. */
 const SPIN_DEG_PER_SEC = 1.15
 /** Redraw ceiling: the sphere turns ~1°/s, so 15 fps already reads as smooth. */
@@ -40,12 +44,15 @@ const clampLat = (v: number) => Math.min(LAT_LIMIT, Math.max(-LAT_LIMIT, v))
 export function CharGlobe({
   clusters,
   rows = 18,
+  style = "lines",
   spin = true,
   onFocus,
 }: {
   clusters: GlobeCluster[]
   /** Grid rows to occupy. Height follows --lh, so it stays on the text baseline grid. */
   rows?: number
+  /** Drawing style: the blueprint wireframe or the filled dot matrix. */
+  style?: GlobeStyle
   spin?: boolean
   onFocus?: () => void
 }) {
@@ -58,6 +65,7 @@ export function CharGlobe({
 
   // Stable identity: the paint loop reads this instead of re-subscribing.
   const grid = useMemo(() => createGlobeGrid(), [])
+  const glyphs = GLOBE_GLYPHS[style]
 
   useEffect(() => {
     const host = hostRef.current
@@ -80,6 +88,8 @@ export function CharGlobe({
     let lastX = 0
     let lastY = 0
     let dpr = Math.min(window.devicePixelRatio || 1, 2)
+    // Two-letter codes are all the gutter has to hold; measured once per size.
+    let labelWidth = 12
 
     const resize = () => {
       const width = host.clientWidth
@@ -92,6 +102,8 @@ export function CharGlobe({
       canvas.height = Math.round(cssH * dpr)
       canvas.style.width = `${cssW}px`
       canvas.style.height = `${cssH}px`
+      ctx.font = `${LABEL_FONT}px ${FONT_STACK}`
+      labelWidth = ctx.measureText("MM").width
       draw(performance.now(), true)
     }
 
@@ -110,8 +122,11 @@ export function CharGlobe({
         centerLon: lon,
         centerLat: lat,
         clusters: clustersRef.current,
+        style,
         // Reserve the bottom line for the viewport status caption.
         statusRows: SUBDIV_Y,
+        labelPad: labelWidth + 26,
+        labelWidth,
       })
 
       const { layers } = grid
@@ -119,7 +134,13 @@ export function CharGlobe({
       const height = rows * lh
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, width, height)
-      ctx.font = `${SUB_FONT}px ${FONT_STACK}`
+      let fontPx = -1
+      const useFont = (px: number) => {
+        if (px === fontPx) return
+        fontPx = px
+        ctx.font = `${px}px ${FONT_STACK}`
+      }
+      useFont(SUB_FONT)
       ctx.textAlign = "center"
       ctx.textBaseline = "middle"
 
@@ -128,17 +149,25 @@ export function CharGlobe({
         for (let x = 0; x < cols; x += 1) {
           const layer = layers[y * cols + x]
           if (!layer) continue
-          const isNode = layer >= GLYPH_NODE_OFF
-          if (isNode) {
-            ctx.font = `${NODE_FONT}px ${FONT_STACK}`
-            ctx.fillStyle = GLYPH_COLORS[layer]
-            ctx.fillText(GLYPH_CHARS[layer], x * cellW + cellW / 2, py)
-            ctx.font = `${SUB_FONT}px ${FONT_STACK}`
-            continue
-          }
-          ctx.fillStyle = GLYPH_COLORS[layer]
-          ctx.fillText(GLYPH_CHARS[layer], x * cellW + cellW / 2, py)
+          const isNode = layer >= LAYER_NODE_OFF
+          useFont(isNode ? NODE_FONT : (glyphs.fonts?.[layer] ?? SUB_FONT))
+          ctx.fillStyle = glyphs.colors[layer]
+          ctx.fillText(glyphs.chars[layer], x * cellW + cellW / 2, py)
         }
+      }
+
+      // Callout labels: real type rather than glyphs, because two letters at a
+      // 4px cell would be illegible. They sit in the reserved gutter, so they
+      // never cover the sphere.
+      if (style === "lines" && grid.labelCount) {
+        ctx.font = `${LABEL_FONT}px ${FONT_STACK}`
+        for (let i = 0; i < grid.labelCount; i += 1) {
+          const label = grid.labels[i]
+          ctx.textAlign = label.anchor
+          ctx.fillStyle = label.online ? LABEL_ON : LABEL_OFF
+          ctx.fillText(label.text, label.x, label.y)
+        }
+        ctx.textAlign = "center"
       }
 
       // Status line, back on the page's own 11px caption size.
@@ -192,7 +221,7 @@ export function CharGlobe({
       canvas.removeEventListener("pointerup", onPointerUp)
       canvas.removeEventListener("pointercancel", onPointerUp)
     }
-  }, [grid, rows])
+  }, [grid, rows, style, glyphs])
 
   return (
     <div ref={hostRef} className="char-globe" data-char-block onClick={onFocus}>
