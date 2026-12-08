@@ -26,6 +26,17 @@ function readRoute(): number | null {
  */
 const GLOBE_ROWS = 16
 
+/**
+ * Dotted run between a stat's label and its figure — the leader of a manual's
+ * table of contents. In character mode the panel is mostly water, and a label
+ * on the left with its number 400px to the right has nothing to follow; a
+ * leader is real text, so the mask clears the water behind it and the eye gets
+ * a line to travel. Hidden in every other mode (see `.summary-leader`).
+ */
+function Leader() {
+  return <span className="summary-leader" aria-hidden="true">{"·".repeat(120)}</span>
+}
+
 export default function App() {
   const live = useNodes(!DEMO)
   const nodes = DEMO ? demoNodes : live.nodes
@@ -156,10 +167,10 @@ export default function App() {
             {config.show_summary && (
               <TerminalPanel title="SYSTEM SUMMARY" right={<span>{list.length} nodes</span>} className="summary-panel">
                 <div className="summary-grid">
-                  <div><span className="summary-label">NODES</span><span className="summary-figure"><b>{summary.online}<em>/{summary.total}</em></b></span><span className="summary-note">online</span></div>
-                  <div><span className="summary-label">NETWORK</span><span className="summary-figure"><b className="tone-ok">↓ {speed(summary.rx)}</b><b className="tone-warn">↑ {speed(summary.tx)}</b></span></div>
-                  <div><span className="summary-label">TRAFFIC</span><span className="summary-figure"><b>{bytes(summary.traffic)}</b></span><span className="summary-note">cumulative</span></div>
-                  <div><span className="summary-label">STATUS</span><span className="summary-figure"><b className={error ? "tone-hot" : "tone-ok"}>{error ? "RETRYING" : "CONNECTED"}</b></span><span className="summary-note">/api/clients</span></div>
+                  <div><span className="summary-label">NODES</span><Leader /><span className="summary-figure"><b>{summary.online}<em>/{summary.total}</em></b></span><span className="summary-note">online</span></div>
+                  <div><span className="summary-label">NETWORK</span><Leader /><span className="summary-figure"><b className="tone-ok">↓ {speed(summary.rx)}</b><b className="tone-warn">↑ {speed(summary.tx)}</b></span></div>
+                  <div><span className="summary-label">TRAFFIC</span><Leader /><span className="summary-figure"><b>{bytes(summary.traffic)}</b></span><span className="summary-note">cumulative</span></div>
+                  <div><span className="summary-label">STATUS</span><Leader /><span className="summary-figure"><b className={error ? "tone-hot" : "tone-ok"}>{error ? "RETRYING" : "CONNECTED"}</b></span><span className="summary-note">/api/clients</span></div>
                 </div>
               </TerminalPanel>
             )}

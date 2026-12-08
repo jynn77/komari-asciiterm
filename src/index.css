@@ -131,16 +131,10 @@ a:hover { text-decoration: underline; }
 .node-table-wrap { overflow-x: auto; padding-bottom: 2px; }
 .node-table { min-width: 1020px; }
 .node-row { display: grid; grid-template-columns: 28px minmax(180px, 300px) 58px minmax(126px, 1fr) minmax(126px, 1fr) minmax(126px, 1fr) minmax(168px, 1.25fr) 74px; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 3px 8px; border: 0; border-bottom: 1px dashed rgba(44,53,49,0.5); background: transparent; text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
-/* Only the glyphs are selectable. The row is one wide grid and the NODE
-   column is the widest of them, so a drag — or a double-click just past a
-   short name — used to paint a selection block across a few hundred pixels of
-   nothing. Everything that is not a value opts out; the values opt back in. */
-.node-row { user-select: none; }
-.node-row .node-name-text,
-.node-row .node-region,
-.node-row .meter-value,
-.node-row .node-net,
-.node-row .node-uptime { user-select: text; }
+/* The whole row is selectable: a partial opt-in per value turned out to be
+   unreliable across the row's spans and buttons, and selecting a name is the
+   common case anyway. A drag that ends in a selection still does not navigate —
+   see the click guard in NodeTable. */
 .node-row:hover { background: rgba(67,240,138,0.055); }
 /* Grid items default to min-width:auto; a long node name would otherwise
    widen its column and squeeze the CPU meter on narrow screens. */
@@ -151,7 +145,7 @@ a:hover { text-decoration: underline; }
 .row-index { color: var(--dim); }
 .is-selected .row-index { color: var(--green); }
 /* Hug the glyphs: the column is wider than most names, and a full-width box
-   would make that slack part of the selectable (and hoverable) text run. */
+   would leave the slack after a short name as dead space inside the row. */
 .node-name { display: flex; align-items: center; gap: 8px; justify-self: start; max-width: 100%; color: var(--bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .node-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .status-dot { color: var(--green); font-size: 10px; }
@@ -324,14 +318,13 @@ a:hover { text-decoration: underline; }
   min-height: var(--lh, 19px);
   padding: 0;
   background-image: none;
-  /* Columns are sized to their content and never stretched: growing them to
-     fill the panel turned every row into a full-bleed band of meters with
-     ragged holes between a value and the next column. Instead the row keeps
-     its natural column widths and the leftover goes into the gutters, evenly,
-     so a wide screen reads as an airy table rather than a stretched one. */
-  grid-template-columns: 3ch minmax(16ch, 22ch) 6ch 11ch 11ch 11ch 18ch 7ch;
+  /* Columns are sized to their content and follow one another: growing them to
+     fill the panel turned every row into a full-bleed band of meters, and
+     spreading the leftover into the gutters left UP stranded at the far edge.
+     The empty last track keeps the row full width (hover, halo) while the line
+     of values simply ends where the data ends. */
+  grid-template-columns: 3ch minmax(16ch, 22ch) 6ch 11ch 11ch 11ch 18ch 7ch minmax(0, 1fr);
   column-gap: 2ch;
-  justify-content: space-between;
 }
 /* The char grid already fits its columns; the pixel min-width would force a
    horizontal scrollbar at 1024px. */
@@ -359,18 +352,22 @@ a:hover { text-decoration: underline; }
 [data-char-mode="on"] .bar-empty { color: #2c463b !important; }
 /* Split row on the water: one stat per line, label left and figure flush
    right, four even bands over the panel's height. The grid lines land on whole
-   cells, so the four numbers read as one column. */
+   cells, so the four numbers read as one column. Half a line of air above and
+   below keeps the first and last stat off the panel's rules. */
 [data-char-mode="on"] .overview-row.is-split .summary-grid {
   display: flex;
   flex-direction: column;
   background: transparent;
   border: 0;
   gap: 0;
+  padding-block: calc(var(--lh, 19px) * 0.5);
 }
 [data-char-mode="on"] .overview-row.is-split .summary-grid > div {
   flex: 1;
   flex-direction: row;
-  align-items: baseline;
+  /* Centred, not baseline: the bands are taller than one line, and pinning the
+     pair to the top of each band left every stat hugging the line above it. */
+  align-items: center;
   gap: calc(var(--cw, 8.4px) * 2);
   padding: 0 calc(var(--cw, 8.4px) * 3) 0 0;
   /* Stacked (no globe beside it) the list would otherwise collapse to four
@@ -379,6 +376,25 @@ a:hover { text-decoration: underline; }
   background: transparent;
 }
 [data-char-mode="on"] .overview-row.is-split .summary-label { flex: 0 0 auto; min-width: 9ch; color: var(--muted); }
+/* Leader between label and figure. Sized in ch so its dots land on the same
+   grid as everything else; the run is longer than any panel and clipped, which
+   also means it stops cleanly before the figure instead of pushing it. */
+.summary-leader { display: none; }
+[data-char-mode="on"] .overview-row.is-split .summary-leader {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--dim);
+  /* Same optical size as the label it follows, so the dots read as a rule and
+     not as a second line of text. */
+  font-size: 12px;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  align-self: center;
+  text-overflow: clip;
+}
 [data-char-mode="on"] .overview-row.is-split .summary-figure { margin-left: auto; align-items: flex-end; text-align: right; }
 [data-char-mode="on"] .overview-row.is-split .summary-grid b { font-size: 20px; }
 /* The qualifiers ("online", "cumulative") are implied by the panel; dropping
