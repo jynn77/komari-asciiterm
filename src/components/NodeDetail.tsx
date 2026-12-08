@@ -75,10 +75,13 @@ export function NodeDetail({ node, config, onBack }: {
 
         <section className="detail-block">
           <h3>┌─ resources</h3>
-          <div className="resource-row"><span>cpu</span><Bar value={cpu} width={18} tone={toneFor(cpu)} /><b>{Math.round(cpu)}%</b><Sparkline values={cpuValues} width={spark} tone={toneFor(cpu)} /></div>
-          <div className="resource-row"><span>mem</span><Bar value={mem} width={18} tone={toneFor(mem)} /><b>{Math.round(mem)}%</b><Sparkline values={memValues} width={spark} tone={toneFor(mem)} /></div>
-          <div className="resource-row"><span>disk</span><Bar value={disk} width={18} tone={toneFor(disk)} /><b>{Math.round(disk)}%</b><Sparkline values={diskValues} width={spark} tone={toneFor(disk)} /></div>
-          <div className="resource-row"><span>swap</span><Bar value={swap} width={18} tone={toneFor(swap)} /><b>{Math.round(swap)}%</b></div>
+          {/* Meter, then history, then the number: the graph is the picture and
+              the figure closes the row flush right, so the four percentages
+              form one readable column. */}
+          <div className="resource-row"><span>cpu</span><Bar value={cpu} width={14} tone={toneFor(cpu)} /><Sparkline values={cpuValues} width={spark} tone={toneFor(cpu)} /><b>{Math.round(cpu)}%</b></div>
+          <div className="resource-row"><span>mem</span><Bar value={mem} width={14} tone={toneFor(mem)} /><Sparkline values={memValues} width={spark} tone={toneFor(mem)} /><b>{Math.round(mem)}%</b></div>
+          <div className="resource-row"><span>disk</span><Bar value={disk} width={14} tone={toneFor(disk)} /><Sparkline values={diskValues} width={spark} tone={toneFor(disk)} /><b>{Math.round(disk)}%</b></div>
+          <div className="resource-row"><span>swap</span><Bar value={swap} width={14} tone={toneFor(swap)} /><b>{Math.round(swap)}%</b></div>
           <div className="detail-note">mem {bytes(m?.mem_used)} / {bytes(m?.mem_total || node.mem_total)} · disk {bytes(m?.disk_used)} / {bytes(m?.disk_total || node.disk_total)}</div>
         </section>
 

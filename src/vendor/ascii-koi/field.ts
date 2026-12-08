@@ -39,9 +39,10 @@ export interface GridMetrics { cw: number; lh: number; font: string }
 // by the node row they belong to: 1 ok, 2 warn, 3 hot, 4 offline.
 const HALO_COLORS = ["", "#3f7a58", "#8a5a28", "#8f4230", "#4a5750"]
 const HALO_ALPHA = 0.74
-// [patch] Scene glyphs (the koi) are dimmed in full-character mode, where they
-// share the plane with the content instead of sitting behind panels.
-const SCENE_ALPHA = 0.55
+// [patch] Scene glyphs (the koi) are drawn at full strength. Dimming them made
+// them read as debris in the water rather than fish — the pond is supposed to
+// have something living in it.
+const SCENE_ALPHA = 1
 
 export interface MountOptions {
   // glyph size in CSS px (default 14)

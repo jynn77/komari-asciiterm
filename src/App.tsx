@@ -18,8 +18,13 @@ function readRoute(): number | null {
   return match ? Number(match[1]) : null
 }
 
-/** Cells in a region's online meter. */
-const GLOBE_BAR = 10
+/**
+ * Lines the globe panel occupies. It shares its row with the summary, so this
+ * is what sets the height of both: 16 lines of 19px leaves the sphere ~300px
+ * across, which is enough to read the coastline and still fit a laptop screen
+ * without the page scrolling.
+ */
+const GLOBE_ROWS = 16
 
 export default function App() {
   const live = useNodes(!DEMO)
@@ -49,7 +54,6 @@ export default function App() {
 
   const list = useMemo(() => nodes ?? [], [nodes])
   const activeNode = route !== null ? list.find((n) => n.id === route) : undefined
-
   const go = useCallback((id: number | null) => {
     const path = id === null ? "/" : `/node/${id}`
     if (location.pathname + location.search !== path) history.pushState({}, "", path)
@@ -118,6 +122,8 @@ export default function App() {
     return [...byCode.values()].sort((a, b) => b.total - a.total || a.code.localeCompare(b.code))
   }, [list])
 
+  const showGlobe = config.globe && !activeNode && clusters.length > 0
+
   return (
     <div className="terminal-app" data-char-mode={config.char_mode ? "on" : "off"}>
       <PondBackground show={config.pond} follow={config.koi_follow} charMode={config.char_mode} />
@@ -144,48 +150,30 @@ export default function App() {
           </div>
         </header>
 
-        {config.show_summary && (
-          <TerminalPanel title="SYSTEM SUMMARY" right={<span>{list.length} nodes</span>} className="summary-panel">
-            <div className="summary-grid">
-              <div><span className="summary-label">NODES</span><b>{summary.online}<em>/{summary.total}</em></b><span className="summary-note">online</span></div>
-              <div><span className="summary-label">NETWORK</span><b className="tone-ok">↓ {speed(summary.rx)}</b><b className="tone-warn">↑ {speed(summary.tx)}</b></div>
-              <div><span className="summary-label">TRAFFIC</span><b>{bytes(summary.traffic)}</b><span className="summary-note">cumulative</span></div>
-              <div><span className="summary-label">STATUS</span><b className={error ? "tone-hot" : "tone-ok"}>{error ? "RETRYING" : "CONNECTED"}</b><span className="summary-note">/api/clients</span></div>
-            </div>
-          </TerminalPanel>
-        )}
-
         {/* Overview only: a node page is about that one node, not the map. */}
-        {config.globe && !activeNode && clusters.length > 0 && (
-          <TerminalPanel
-            title="NODE GLOBE"
-            right={<span>drag to orbit</span>}
-            className="globe-panel"
-          >
-            <div className="globe-layout">
-              <CharGlobe clusters={clusters} style={config.globe_style} />
-              <div className="globe-side">
-                <div className="globe-regions" data-char-block>
-                  {clusters.map((c) => {
-                    const filled = c.total ? Math.round((c.online / c.total) * GLOBE_BAR) : 0
-                    return (
-                      <div key={c.code} className={`globe-region ${c.online ? "" : "is-off"}`}>
-                        <span className="globe-code">[{c.code}]</span>
-                        <span className="globe-bar">
-                          {"\u2588".repeat(filled)}
-                          {"\u2591".repeat(GLOBE_BAR - filled)}
-                        </span>
-                        <span className="globe-count">{c.online}/{c.total}</span>
-                      </div>
-                    )
-                  })}
+        {(config.show_summary || showGlobe) && (
+          <div className={`overview-row ${config.show_summary && showGlobe ? "is-split" : ""}`}>
+            {config.show_summary && (
+              <TerminalPanel title="SYSTEM SUMMARY" right={<span>{list.length} nodes</span>} className="summary-panel">
+                <div className="summary-grid">
+                  <div><span className="summary-label">NODES</span><span className="summary-figure"><b>{summary.online}<em>/{summary.total}</em></b></span><span className="summary-note">online</span></div>
+                  <div><span className="summary-label">NETWORK</span><span className="summary-figure"><b className="tone-ok">↓ {speed(summary.rx)}</b><b className="tone-warn">↑ {speed(summary.tx)}</b></span></div>
+                  <div><span className="summary-label">TRAFFIC</span><span className="summary-figure"><b>{bytes(summary.traffic)}</b></span><span className="summary-note">cumulative</span></div>
+                  <div><span className="summary-label">STATUS</span><span className="summary-figure"><b className={error ? "tone-hot" : "tone-ok"}>{error ? "RETRYING" : "CONNECTED"}</b></span><span className="summary-note">/api/clients</span></div>
                 </div>
-                <div className="globe-hint">
-                  {clusters.length} regions · {summary.online}/{summary.total} nodes mapped
-                </div>
-              </div>
-            </div>
-          </TerminalPanel>
+              </TerminalPanel>
+            )}
+
+            {showGlobe && (
+              <TerminalPanel
+                title="NODE GLOBE"
+                right={<span>{clusters.length} regions · drag to orbit</span>}
+                className="globe-panel"
+              >
+                <CharGlobe clusters={clusters} style={config.globe_style} rows={GLOBE_ROWS} />
+              </TerminalPanel>
+            )}
+          </div>
         )}
 
         <main className="terminal-main">

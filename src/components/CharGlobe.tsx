@@ -94,7 +94,16 @@ export function CharGlobe({
     const resize = () => {
       const width = host.clientWidth
       if (width < 40) return
-      cols = Math.max(24, Math.floor(width / cellW))
+      // The sphere is bounded by the panel height, not its width: past that the
+      // extra columns would be empty canvas either side of the labels. Cap the
+      // grid at what the drawing actually needs and let flex centre it.
+      const maxRow = rows * SUBDIV_Y - SUBDIV_Y
+      const sphereHalf = Math.max(0, (maxRow * cellH) / 2 - Math.max(cellW, cellH) * 0.35)
+      const wantHalf = sphereHalf + (labelWidth + 26) + 10
+      cols = Math.max(
+        24,
+        Math.min(Math.floor(width / cellW), Math.ceil((wantHalf * 2) / cellW)),
+      )
       const cssW = cols * cellW
       const cssH = rows * lh
       dpr = Math.min(window.devicePixelRatio || 1, 2)

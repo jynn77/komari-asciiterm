@@ -65,7 +65,7 @@ export const GLOBE_GLYPHS: Record<GlobeStyle, GlobeGlyphs> = {
   // brightest line on the sphere, leaders link labels without competing, and
   // nodes are the only saturated marks.
   lines: {
-    chars: ["", "\u00b7", "\u00b7", "\u2022", "\u00b7", "\u25cb", "\u25cf"],
+    chars: ["", "\u00b7", "\u00b7", "\u00b7", "\u00b7", "\u25cb", "\u25cf"],
     colors: [
       "transparent",
       "rgba(56,110,88,0.62)",
@@ -75,7 +75,7 @@ export const GLOBE_GLYPHS: Record<GlobeStyle, GlobeGlyphs> = {
       "rgba(128,146,138,0.8)",
       "#43f08a",
     ],
-    fonts: [0, 5, 5, 6, 5, 9, 9],
+    fonts: [0, 5, 5, 7, 5, 9, 9],
   },
   // A filled land mass needs a bullet at 6px: the dot's 1px stem disappears on
   // a 1x display, while the bullet still holds shape.
