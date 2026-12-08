@@ -242,22 +242,29 @@ a:hover { text-decoration: underline; }
    sibling of the shell (not a child) so nothing in the layout can pull it away
    from the bottom edge; the same width and padding keep its ends lined up with
    the panels above, and the fade lets the water run out underneath it. */
+/* The bar is a window chrome strip: its plate has to reach both screen edges,
+   so the full-bleed element carries the background and the inner row carries
+   the 1480px grid the content uses. Sharing the max-width with the plate left
+   the water showing at the two ends on wide screens. */
 .terminal-footer {
   position: sticky;
   bottom: 0;
   z-index: 3;
+  width: 100%;
+  /* Solid enough to read over whatever scrolls beneath it; the fade lives in
+     the ::before strip above, so the bar itself never eats into its own text. */
+  background: rgba(3, 12, 13, 0.97);
+}
+.footer-inner {
   display: flex;
   align-items: center;
   gap: 20px;
   width: 100%;
   max-width: 1480px;
   margin: 0 auto;
-  padding: 12px 26px 14px;
+  padding: 7px 26px 8px;
   color: var(--dim);
   font-size: 11px;
-  /* Solid enough to read over whatever scrolls beneath it; the fade lives in
-     the ::before strip above, so the bar itself never eats into its own text. */
-  background: rgba(3, 12, 13, 0.97);
 }
 .terminal-footer::before {
   content: "";
@@ -271,6 +278,8 @@ a:hover { text-decoration: underline; }
 }
 .footer-keys { color: var(--muted); white-space: nowrap; }
 .footer-message { flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* No footer text configured → the credit still needs to sit at the right edge. */
+.footer-inner > .footer-credit:first-child, .footer-keys + .footer-credit { margin-left: auto; }
 .footer-credit { white-space: nowrap; }
 
 @media (max-width: 900px) {
@@ -282,7 +291,7 @@ a:hover { text-decoration: underline; }
   .overview-row.is-split { grid-template-columns: minmax(0, 1fr); }
   .overview-row.is-split .summary-grid { grid-template-columns: 1fr 1fr; }
   .detail-grid { grid-template-columns: 1fr; }
-  .terminal-footer { flex-wrap: wrap; gap: 6px 14px; padding: 10px 14px 12px; }
+  .footer-inner { flex-wrap: wrap; gap: 4px 14px; padding: 6px 14px 7px; }
   .footer-message { order: 3; flex-basis: 100%; text-align: left; }
   .footer-credit { margin-left: auto; }
   /* Drop the wide columns instead of forcing a 1020px horizontal scroll. */
@@ -338,7 +347,7 @@ a:hover { text-decoration: underline; }
 [data-char-mode="on"] .terminal-header { margin-bottom: var(--lh, 19px); }
 [data-char-mode="on"] .overview-row { margin-bottom: var(--lh, 19px); gap: calc(var(--cw, 8.4px) * 2); }
 [data-char-mode="on"] .table-toolbar { padding-bottom: var(--lh, 19px); }
-[data-char-mode="on"] .terminal-footer { padding: var(--lh, 19px) calc(var(--cw, 8.4px) * 3) var(--lh, 19px); }
+[data-char-mode="on"] .footer-inner { padding: calc(var(--lh, 19px) * 0.5) calc(var(--cw, 8.4px) * 3); }
 [data-char-mode="on"] .detail-grid { gap: var(--lh, 19px) calc(var(--cw, 8.4px) * 4); padding-bottom: var(--lh, 19px); }
 [data-char-mode="on"] .resource-row { min-height: var(--lh, 19px); }
 
@@ -490,8 +499,9 @@ a:hover { text-decoration: underline; }
      and the next label. */
   [data-char-mode="on"] .overview-row.is-split .summary-grid { grid-template-columns: minmax(0, 1fr); row-gap: calc(var(--lh, 19px) * 0.6); }
   [data-char-mode="on"] .overview-row.is-split .summary-grid b { font-size: 17px; }
-  /* No keyboard on a phone, so the key hints give their line to the message. */
+  /* No keyboard on a phone, so the key hints give their line away and the
+     credit stays at the left edge with them. */
   .footer-keys { display: none; }
+  .footer-inner > .footer-credit { margin-left: 0; }
   .footer-message { order: 0; flex: 1; text-align: left; }
-  .footer-credit { margin-left: auto; }
 }

@@ -201,11 +201,15 @@ export default function App() {
       </div>
 
       {/* Outside the shell: the status line belongs to the window, not to the
-          end of the node list, so it sits on the bottom edge of the viewport. */}
+          end of the node list, so it sits on the bottom edge of the viewport.
+          The bar is full-bleed (its plate must reach both screen edges); the
+          inner row keeps the same 1480px grid as the content above it. */}
       <footer className="terminal-footer">
-        <span className="footer-keys">[↑↓] select&nbsp;&nbsp;[enter] open&nbsp;&nbsp;[esc] back</span>
-        <span className="footer-message">{config.footer || "all systems nominal"}</span>
-        <span className="footer-credit">komari-asciiterm · {summary.online}/{summary.total} online</span>
+        <div className="footer-inner">
+          <span className="footer-keys">[↑↓] select&nbsp;&nbsp;[enter] open&nbsp;&nbsp;[esc] back</span>
+          {config.footer ? <span className="footer-message">{config.footer}</span> : null}
+          <span className="footer-credit">komari-asciiterm · {summary.online}/{summary.total} online</span>
+        </div>
       </footer>
     </div>
   )
