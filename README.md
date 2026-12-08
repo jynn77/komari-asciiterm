@@ -2,6 +2,8 @@
 
 一个全字符终端风格的 [Komari](https://github.com/komari-monitor/komari) 主题，视觉参考 [xiao.sh](https://xiao.sh/)。
 
+![komari-asciiterm 主题预览](preview.png)
+
 ## 特性
 
 - 全字符终端界面：块字标题、框线面板、`▆` 字符进度条（负载配色 绿 → 蓝 → 黄 → 红 四档）、迷你走势图
