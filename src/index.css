@@ -49,7 +49,10 @@ a { color: var(--green); text-decoration: none; }
 a:hover { text-decoration: underline; }
 ::selection { background: rgba(67, 240, 138, 0.28); color: var(--bright); }
 
-.terminal-app { min-height: 100vh; position: relative; }
+/* The shell is a column that fills the window: main takes whatever slack is
+   left, and the status bar below it can then be pinned to the bottom edge
+   instead of ending up in the middle of an empty screen. */
+.terminal-app { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; position: relative; }
 /* The pond fills the viewport, but it is wallpaper: keep it faint so the
    character grid never competes with the terminal text drawn above it. */
 .pond-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0.38; }
@@ -60,7 +63,7 @@ a:hover { text-decoration: underline; }
 .crt-scanlines { z-index: 20; background: repeating-linear-gradient(0deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 1px, rgba(0,0,0,0.22) 2px); }
 .crt-vignette { z-index: 19; background: radial-gradient(140% 140% at 50% 50%, rgba(0,0,0,0) 62%, rgba(0,0,0,0.42) 100%), rgba(67,240,138,0.025); }
 
-.terminal-shell { position: relative; z-index: 2; width: min(1480px, 100%); margin: 0 auto; padding: 22px 26px 14px; }
+.terminal-shell { position: relative; z-index: 2; width: min(1480px, 100%); margin: 0 auto; padding: 22px 26px 14px; flex: 1; display: flex; flex-direction: column; }
 .terminal-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 18px; }
 .brand { display: flex; align-items: flex-end; gap: 20px; min-width: 0; }
 .ascii-logo { margin: 0; font: 700 17px/1.05 var(--mono); letter-spacing: 1px; white-space: pre; background: linear-gradient(90deg, #e9ece9 0%, #d6ddd8 28%, #c2ccc6 55%, #adbab3 78%, #98a89f 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 12px rgba(67,240,138,0.08)); }
@@ -107,7 +110,7 @@ a:hover { text-decoration: underline; }
    into three lines scattered across a tall empty box, so there it becomes a
    spec sheet instead — one stat per line, figured right. See below. */
 
-.terminal-main { min-height: 320px; }
+.terminal-main { min-height: 320px; flex: 1 0 auto; }
 
 /* ---- node globe ------------------------------------------------------- */
 .globe-panel { margin-bottom: 0; }
@@ -227,7 +230,38 @@ a:hover { text-decoration: underline; }
 .ping-axis { display: flex; justify-content: space-between; margin-left: 102px; margin-right: 120px; color: var(--dim); font-size: 10px; }
 .ping-loading, .ping-empty { padding: 14px 0; color: var(--muted); }
 
-.terminal-footer { display: flex; align-items: center; gap: 20px; padding: 12px 2px 0; color: var(--dim); font-size: 11px; }
+/* Pinned to the window edge rather than trailing the content: with a short
+   node list the status line used to float in the middle of the screen. It is a
+   sibling of the shell (not a child) so nothing in the layout can pull it away
+   from the bottom edge; the same width and padding keep its ends lined up with
+   the panels above, and the fade lets the water run out underneath it. */
+.terminal-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 12px 26px 14px;
+  color: var(--dim);
+  font-size: 11px;
+  /* Solid enough to read over whatever scrolls beneath it; the fade lives in
+     the ::before strip above, so the bar itself never eats into its own text. */
+  background: rgba(3, 12, 13, 0.97);
+}
+.terminal-footer::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 10px;
+  background: linear-gradient(to bottom, rgba(3,12,13,0), rgba(3,12,13,0.97));
+  pointer-events: none;
+}
 .footer-keys { color: var(--muted); white-space: nowrap; }
 .footer-message { flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .footer-credit { white-space: nowrap; }
@@ -241,7 +275,7 @@ a:hover { text-decoration: underline; }
   .overview-row.is-split { grid-template-columns: minmax(0, 1fr); }
   .overview-row.is-split .summary-grid { grid-template-columns: 1fr 1fr; }
   .detail-grid { grid-template-columns: 1fr; }
-  .terminal-footer { flex-wrap: wrap; gap: 6px 14px; }
+  .terminal-footer { flex-wrap: wrap; gap: 6px 14px; padding: 10px 14px 12px; }
   .footer-message { order: 3; flex-basis: 100%; text-align: left; }
   .footer-credit { margin-left: auto; }
   /* Drop the wide columns instead of forcing a 1020px horizontal scroll. */
@@ -293,7 +327,7 @@ a:hover { text-decoration: underline; }
 [data-char-mode="on"] .terminal-header { margin-bottom: var(--lh, 19px); }
 [data-char-mode="on"] .overview-row { margin-bottom: var(--lh, 19px); gap: calc(var(--cw, 8.4px) * 2); }
 [data-char-mode="on"] .table-toolbar { padding-bottom: var(--lh, 19px); }
-[data-char-mode="on"] .terminal-footer { padding-top: var(--lh, 19px); }
+[data-char-mode="on"] .terminal-footer { padding: var(--lh, 19px) calc(var(--cw, 8.4px) * 3) var(--lh, 19px); }
 [data-char-mode="on"] .detail-grid { gap: var(--lh, 19px) calc(var(--cw, 8.4px) * 4); padding-bottom: var(--lh, 19px); }
 [data-char-mode="on"] .resource-row { min-height: var(--lh, 19px); }
 
@@ -399,55 +433,37 @@ a:hover { text-decoration: underline; }
 [data-char-mode="on"] .table-toolbar input { border-bottom-color: var(--frame, #4d7360); }
 [data-char-mode="on"] .sparkline { opacity: 1; letter-spacing: 0; }
 [data-char-mode="on"] .bar-empty { color: #2c463b !important; }
-/* Split row on the water: one stat per line, label left and figure flush
-   right, four even bands over the panel's height. The grid lines land on whole
-   cells, so the four numbers read as one column. Half a line of air above and
-   below keeps the first and last stat off the panel's rules. */
+/* Split row on the water. One stat per line only works when the figure is
+   glued to its label: pushed apart across this panel a label and its figure
+   sit forty characters from each other, and pulled back to the left frame the
+   list trails off into empty water. Two columns of pairs settle both — each
+   figure stays beside its label, both frame ends keep their air, and the width
+   the panel already has is used instead of left blank. */
 [data-char-mode="on"] .overview-row.is-split .summary-grid {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: center;
+  column-gap: calc(var(--cw, 8.4px) * 3);
+  row-gap: calc(var(--lh, 19px) * 0.9);
+  padding-inline: calc(var(--cw, 8.4px) * 2);
   background: transparent;
   border: 0;
-  gap: 0;
-  padding-block: calc(var(--lh, 19px) * 0.5);
 }
 [data-char-mode="on"] .overview-row.is-split .summary-grid > div {
-  flex: 1;
   flex-direction: row;
-  /* Centred, not baseline: the bands are taller than one line, and pinning the
-     pair to the top of each band left every stat hugging the line above it. */
-  align-items: center;
+  /* Baseline, so the small caps label sits on the same line as the figure
+     beside it instead of floating halfway up a two-line block. */
+  align-items: baseline;
+  justify-content: flex-start;
   gap: calc(var(--cw, 8.4px) * 2);
-  padding: 0 calc(var(--cw, 8.4px) * 3) 0 0;
-  /* Stacked (no globe beside it) the list would otherwise collapse to four
-     touching lines; two lines per stat keeps the rhythm when it isn't stretched. */
-  min-height: calc(var(--lh, 19px) * 2);
+  padding: 0;
+  min-height: 0;
   background: transparent;
 }
-[data-char-mode="on"] .overview-row.is-split .summary-label { flex: 0 0 auto; min-width: 9ch; color: var(--muted); }
-/* Leader between label and figure. Sized in ch so its dots land on the same
-   grid as everything else; the run is longer than any panel and clipped, which
-   also means it stops cleanly before the figure instead of pushing it. */
-.summary-leader { display: none; }
-[data-char-mode="on"] .overview-row.is-split .summary-leader {
-  display: block;
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  color: var(--dim);
-  /* Same optical size as the label it follows, so the dots read as a rule and
-     not as a second line of text. */
-  font-size: 12px;
-  line-height: 1;
-  letter-spacing: 0.1em;
-  align-self: center;
-  text-overflow: clip;
-}
-[data-char-mode="on"] .overview-row.is-split .summary-figure { margin-left: auto; align-items: flex-end; text-align: right; }
+[data-char-mode="on"] .overview-row.is-split .summary-label { flex: 0 0 auto; min-width: 8ch; color: var(--muted); }
+[data-char-mode="on"] .overview-row.is-split .summary-figure { margin-left: 0; align-items: flex-start; text-align: left; }
 [data-char-mode="on"] .overview-row.is-split .summary-grid b { font-size: 20px; }
-/* The qualifiers ("online", "cumulative") are implied by the panel; dropping
-   them keeps every figure flush right instead of a ragged edge. */
+/* The qualifiers ("online", "cumulative") are implied by the panel. */
 [data-char-mode="on"] .overview-row.is-split .summary-note { display: none; }
 
 /* The char-mode grid above out-specifies the responsive column rules, so they
@@ -456,10 +472,15 @@ a:hover { text-decoration: underline; }
   /* The meters keep their width here too and the name absorbs the slack —
      stretched meter tracks pushed MEM a third of a screen away from CPU. */
   [data-char-mode="on"] .node-row { grid-template-columns: 3ch minmax(12ch, 1fr) 11ch 11ch; }
-  /* Stacked, the band is two lines tall and NETWORK fills both of them; centring
-     the label against that block keeps the four labels on an even rhythm. */
-  [data-char-mode="on"] .overview-row.is-split .summary-grid > div { align-items: center; }
 }
 @media (max-width: 560px) {
   [data-char-mode="on"] .node-row { grid-template-columns: 2ch minmax(9ch, 1fr) 10ch; }
+  /* One pair per line: two columns here would leave no room between a figure
+     and the next label. */
+  [data-char-mode="on"] .overview-row.is-split .summary-grid { grid-template-columns: minmax(0, 1fr); row-gap: calc(var(--lh, 19px) * 0.6); }
+  [data-char-mode="on"] .overview-row.is-split .summary-grid b { font-size: 17px; }
+  /* No keyboard on a phone, so the key hints give their line to the message. */
+  .footer-keys { display: none; }
+  .footer-message { order: 0; flex: 1; text-align: left; }
+  .footer-credit { margin-left: auto; }
 }
