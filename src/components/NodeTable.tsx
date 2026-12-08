@@ -3,6 +3,15 @@ import type { Node } from "@/lib/api"
 import { bytes, pad, percent, speed, truncate, uptime } from "@/lib/format"
 import { Bar, toneFor } from "./Bar"
 
+/** Tone the water characters next to this row: 1 ok, 2 warn, 3 hot, 4 offline. */
+function charTone(n: Node): number {
+  if (!n.online) return 4
+  const cpu = n.metrics?.cpu ?? 0
+  if (cpu >= 90) return 3
+  if (cpu >= 70) return 2
+  return 1
+}
+
 export function NodeTable({ nodes, onSelect, selectedId }: {
   nodes: Node[]
   onSelect: (id: number) => void
@@ -38,6 +47,7 @@ export function NodeTable({ nodes, onSelect, selectedId }: {
               role="row"
               key={n.id}
               className={`node-row ${n.online ? "is-online" : "is-offline"} ${selectedId === n.id ? "is-selected" : ""}`}
+              data-char-tone={charTone(n)}
               onClick={() => onSelect(n.id)}
               title={`${n.name} · ${n.online ? "在线" : "离线"}`}
             >

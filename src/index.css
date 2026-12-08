@@ -39,6 +39,9 @@ a:hover { text-decoration: underline; }
 /* The pond fills the viewport, but it is wallpaper: keep it faint so the
    character grid never competes with the terminal text drawn above it. */
 .pond-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0.38; }
+/* Full-character mode: the pond is no longer wallpaper — it shares the plane
+   with the content, so raise it to full strength and let the text mask carve
+   clear channels behind words. */
 .crt-scanlines, .crt-vignette { position: fixed; inset: 0; pointer-events: none; }
 .crt-scanlines { z-index: 20; background: repeating-linear-gradient(0deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 1px, rgba(0,0,0,0.22) 2px); }
 .crt-vignette { z-index: 19; background: radial-gradient(140% 140% at 50% 50%, rgba(0,0,0,0) 62%, rgba(0,0,0,0.42) 100%), rgba(67,240,138,0.025); }
@@ -62,7 +65,7 @@ a:hover { text-decoration: underline; }
 .panel-close { border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 0; }
 .panel-close:hover { color: var(--green); }
 .term-panel-body { padding: 4px 14px 10px; }
-.term-panel-foot { color: var(--line); height: 20px; overflow: hidden; white-space: nowrap; }
+.term-panel-foot { display: flex; color: var(--line); height: 20px; overflow: hidden; white-space: nowrap; }
 
 .summary-panel { margin-bottom: 14px; }
 .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
@@ -117,7 +120,7 @@ a:hover { text-decoration: underline; }
 .tone-muted { color: var(--dim) !important; }
 .tone-timeout { color: var(--red) !important; }
 .tone-none { color: var(--line) !important; }
-.sparkline { white-space: pre; letter-spacing: -0.08em; opacity: 0.72; }
+.sparkline { display: inline-block; vertical-align: middle; white-space: pre; letter-spacing: -0.08em; opacity: 0.72; overflow: hidden; max-width: 100%; }
 
 .boot-lines { display: grid; gap: 7px; padding: 18px 4px; color: var(--muted); }
 
@@ -183,4 +186,92 @@ a:hover { text-decoration: underline; }
   .col-reg, .col-mem { display: none; }
   .node-meter .ascii-bar { font-size: 10px; }
   .meter-value { width: 28px; }
+}
+
+/* ── Full-character mode ───────────────────────────────────────────────────
+   Everything that painted an opaque plate is removed, so the water field is
+   the only background. Panel frames are characters (drawn by TerminalPanel),
+   row separators become `·` runs, and the text layer sits on the same 19px
+   grid as the canvas. The canvas clears cells behind words (see charMask.ts),
+   so content and animation occupy one plane instead of两层. */
+[data-char-mode="on"] { --lh: 19px; --frame: #4d7360; }
+[data-char-mode="on"] .pond-canvas { opacity: 0.86; }
+[data-char-mode="on"] .terminal-shell { line-height: var(--lh, 19px); }
+/* Every offset is a whole number of cells, so glyphs start exactly on a grid
+   edge and the text mask produces clean channels instead of ragged ones. */
+[data-char-mode="on"] .terminal-shell { padding: calc(var(--lh, 19px) * 1.2) calc(var(--cw, 8.4px) * 3) var(--lh, 19px); }
+[data-char-mode="on"] .term-panel-head { height: var(--lh, 19px); }
+[data-char-mode="on"] .term-panel-body { padding: 0 calc(var(--cw, 8.4px) * 2); }
+[data-char-mode="on"] .term-panel-foot { height: var(--lh, 19px); }
+[data-char-mode="on"] .terminal-header { margin-bottom: var(--lh, 19px); }
+[data-char-mode="on"] .summary-panel { margin-bottom: var(--lh, 19px); }
+[data-char-mode="on"] .table-toolbar { padding-bottom: var(--lh, 19px); }
+[data-char-mode="on"] .terminal-footer { padding-top: var(--lh, 19px); }
+[data-char-mode="on"] .detail-grid { gap: var(--lh, 19px) calc(var(--cw, 8.4px) * 4); padding-bottom: var(--lh, 19px); }
+[data-char-mode="on"] .resource-row { min-height: var(--lh, 19px); }
+
+[data-char-mode="on"] .term-panel {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+/* Frames are characters now, so they need enough contrast to read against the
+   dense water field — --line is far too dark for that. */
+[data-char-mode="on"] .panel-rule,
+[data-char-mode="on"] .term-panel-foot { color: var(--frame, #44608a); }
+[data-char-mode="on"] .term-panel-head { color: var(--frame, #44608a); }
+[data-char-mode="on"] .panel-title { color: var(--green); }
+[data-char-mode="on"] .panel-right { color: var(--muted); }
+
+[data-char-mode="on"] .summary-grid {
+  gap: 0;
+  background: transparent;
+  border: 0;
+}
+[data-char-mode="on"] .summary-grid > div {
+  background: transparent;
+  padding: 2px calc(var(--cw, 8.4px) * 3) 2px 0;
+}
+
+[data-char-mode="on"] .node-row {
+  border-bottom: 0;
+  min-height: var(--lh, 19px);
+  padding: 0;
+  background-image: none;
+  /* Columns snap to whole characters, so every value starts on a cell edge. */
+  grid-template-columns: 3ch minmax(20ch, 1.6fr) 6ch 13ch 13ch 13ch 19ch 9ch;
+  gap: 1ch;
+}
+/* The char grid already fits its columns; the pixel min-width would force a
+   horizontal scrollbar at 1024px. */
+[data-char-mode="on"] .node-table { min-width: 0; }
+[data-char-mode="on"] .node-table-wrap { overflow-x: visible; }
+[data-char-mode="on"] .node-row-head {
+  border-bottom-style: none;
+  /* `ch` resolves against the element's own font-size, so a smaller header
+     would compute different column widths than the rows below it. */
+  font-size: 1em;
+  letter-spacing: 0;
+}
+[data-char-mode="on"] .node-row.is-selected {
+  box-shadow: none;
+  background-color: rgba(67, 240, 138, 0.09);
+}
+[data-char-mode="on"] .node-row:hover { background-color: rgba(67, 240, 138, 0.05); }
+/* Text sits directly on the water here, so lift the muted tones a step —
+   otherwise labels dissolve into the ink-green field. */
+[data-char-mode="on"] { --muted: #93a29a; --dim: #6d7d75; }
+
+[data-char-mode="on"] .detail-ping { border-top: 0; }
+[data-char-mode="on"] .table-toolbar input { border-bottom-color: var(--frame, #4d7360); }
+[data-char-mode="on"] .sparkline { opacity: 1; letter-spacing: 0; }
+[data-char-mode="on"] .bar-empty { color: #2f4a3e !important; }
+
+/* The char-mode grid above out-specifies the responsive column rules, so they
+   have to be restated here or hidden columns leave the rows mis-aligned. */
+@media (max-width: 900px) {
+  [data-char-mode="on"] .node-row { grid-template-columns: 3ch minmax(12ch, 1.6fr) 6ch minmax(11ch, 1fr) minmax(11ch, 1fr); }
+}
+@media (max-width: 560px) {
+  [data-char-mode="on"] .node-row { grid-template-columns: 2ch minmax(9ch, 1fr) minmax(10ch, 1fr); }
 }

@@ -1,5 +1,7 @@
 /** xiao.sh-style koi pond, mounted behind the terminal UI. */
 import type { PondHandle } from "@/vendor/ascii-koi/index.js"
+import { charMetrics } from "./charGrid"
+import { CharMask } from "./charMask"
 
 let engine: Promise<typeof import("@/vendor/ascii-koi/index.js")> | null = null
 const loadEngine = () =>
@@ -12,16 +14,33 @@ export function preloadKoi() {
   loadEngine().catch(() => {})
 }
 
-export function startKoi(canvas: HTMLCanvasElement, followMouse = false): () => void {
+export type KoiOptions = {
+  followMouse?: boolean
+  /** Full-character mode: content and water share one character grid. */
+  charMode?: boolean
+}
+
+export function startKoi(canvas: HTMLCanvasElement, options: KoiOptions = {}): () => void {
   let stopped = false
   let handle: PondHandle | null = null
+  let mask: CharMask | null = null
+  const { followMouse = false, charMode = false } = options
+
   void loadEngine().then((mod) => {
     if (stopped) return
     mod.setKoiTheme(true)
     mod.setWaterTheme(true)
     mod.setWaterGlyphs()
+
+    if (charMode) {
+      const root = document.querySelector<HTMLElement>(".terminal-shell")
+      if (root) mask = new CharMask(root, canvas, charMetrics())
+    }
+
     handle = mod.mountPond(canvas, {
-      scene: (cols, rows) => new mod.KoiSim(cols, rows, cols < 64 ? 0.5 : 1),
+      // In full-character mode the koi are one more layer of text, so keep them
+      // smaller — at full size the bright `#` blocks out-shout the content.
+      scene: (cols, rows) => new mod.KoiSim(cols, rows, cols < 64 ? 0.5 : charMode ? 0.72 : 1),
       className: "koi",
       fps: 30,
       maxDpr: 1.5,
@@ -29,11 +48,19 @@ export function startKoi(canvas: HTMLCanvasElement, followMouse = false): () => 
       ambient: 1,
       ignore: 'a, button, input, textarea, select, label, [role="button"], [data-pond-ignore]',
       followMouse,
+      ...(mask
+        ? {
+            grid: () => charMetrics(),
+            charMask: mask,
+          }
+        : {}),
     })
   })
   return () => {
     stopped = true
     handle?.destroy()
     handle = null
+    mask?.destroy()
+    mask = null
   }
 }

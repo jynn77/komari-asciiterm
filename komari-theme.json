@@ -2,10 +2,10 @@
   "name": { "zh-CN": "komari-asciiterm", "en": "komari-asciiterm" },
   "short": "asciiterm",
   "description": {
-    "zh-CN": "全字符终端风格 Komari 主题：等宽框线面板、字符进度条、三网延迟字符网格与 xiao.sh 同款灵鲤水面。",
-    "en": "An all-character terminal theme for Komari: monospace panels, ASCII meters, latency glyph grids and a living koi pond."
+    "zh-CN": "全字符终端风格 Komari 主题：等宽框线面板、字符进度条、三网延迟字符网格、xiao.sh 同款灵鲤水面，并可切换内容与字符共融的全字符模式。",
+    "en": "An all-character terminal theme for Komari: monospace panels, ASCII meters, latency glyph grids, a living koi pond, and a full-character mode where content and glyphs share one grid."
   },
-  "version": "1.0.2",
+  "version": "1.1.0",
   "author": "jynn77",
   "url": "https://github.com/jynn77/komari-asciiterm",
   "preview": "preview.png",
@@ -47,6 +47,11 @@
         "help": "延迟字符网格覆盖 1 / 6 / 24 小时"
       },
       { "name": { "zh-CN": "背景", "en": "Background" }, "type": "title" },
+      {
+        "key": "char_mode", "type": "switch", "default": true,
+        "name": { "zh-CN": "全字符模式", "en": "Full character mode" },
+        "help": "内容与水面共用同一张字符网格：字符绕开文字流动、面板框线由字符绘制、节点状态染色周围字符；关闭则回到卡片式面板渲染"
+      },
       {
         "key": "pond", "type": "switch", "default": true,
         "name": { "zh-CN": "显示灵鲤水面", "en": "Show koi pond" },

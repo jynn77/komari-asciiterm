@@ -41,6 +41,7 @@ export function NodeDetail({ node, config, onBack }: {
     return () => { alive = false }
   }, [node.id, hours, config.show_ping])
 
+  const spark = config.char_mode ? 11 : 24
   const m = node.metrics
   const points = metricsHistory?.metrics ?? []
   const cpuValues = points.map((p) => p.cpu)
@@ -52,7 +53,11 @@ export function NodeDetail({ node, config, onBack }: {
   const swap = percent(m?.swap_used, m?.swap_total || node.swap_total)
 
   return (
-    <TerminalPanel title={`NODE / ${node.name}`} right={<button type="button" className="panel-close" onClick={onBack}>[ esc ] back</button>}>
+    <TerminalPanel
+      title={`NODE / ${node.name}`}
+      right={<button type="button" className="panel-close" onClick={onBack}>[ esc ] back</button>}
+      charTone={!node.online ? 4 : cpu >= 90 ? 3 : cpu >= 70 ? 2 : 1}
+    >
       <div className="detail-grid">
         <section className="detail-block">
           <h3>┌─ system</h3>
@@ -70,9 +75,9 @@ export function NodeDetail({ node, config, onBack }: {
 
         <section className="detail-block">
           <h3>┌─ resources</h3>
-          <div className="resource-row"><span>cpu</span><Bar value={cpu} width={18} tone={toneFor(cpu)} /><b>{Math.round(cpu)}%</b><Sparkline values={cpuValues} tone={toneFor(cpu)} /></div>
-          <div className="resource-row"><span>mem</span><Bar value={mem} width={18} tone={toneFor(mem)} /><b>{Math.round(mem)}%</b><Sparkline values={memValues} tone={toneFor(mem)} /></div>
-          <div className="resource-row"><span>disk</span><Bar value={disk} width={18} tone={toneFor(disk)} /><b>{Math.round(disk)}%</b><Sparkline values={diskValues} tone={toneFor(disk)} /></div>
+          <div className="resource-row"><span>cpu</span><Bar value={cpu} width={18} tone={toneFor(cpu)} /><b>{Math.round(cpu)}%</b><Sparkline values={cpuValues} width={spark} tone={toneFor(cpu)} /></div>
+          <div className="resource-row"><span>mem</span><Bar value={mem} width={18} tone={toneFor(mem)} /><b>{Math.round(mem)}%</b><Sparkline values={memValues} width={spark} tone={toneFor(mem)} /></div>
+          <div className="resource-row"><span>disk</span><Bar value={disk} width={18} tone={toneFor(disk)} /><b>{Math.round(disk)}%</b><Sparkline values={diskValues} width={spark} tone={toneFor(disk)} /></div>
           <div className="resource-row"><span>swap</span><Bar value={swap} width={18} tone={toneFor(swap)} /><b>{Math.round(swap)}%</b></div>
           <div className="detail-note">mem {bytes(m?.mem_used)} / {bytes(m?.mem_total || node.mem_total)} · disk {bytes(m?.disk_used)} / {bytes(m?.disk_total || node.disk_total)}</div>
         </section>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { api, useNodes } from "@/lib/api"
 import type { KMe, KPublic } from "@/lib/komari"
+import { measureCharGrid } from "@/lib/charGrid"
 import { cachedConfig, DEFAULTS, loadConfig, VERSION, type Config } from "@/lib/config"
 import { DEMO, demoNodes } from "@/lib/demo"
 import { bytes, clock, speed } from "@/lib/format"
@@ -81,6 +82,12 @@ export default function App() {
     document.title = activeNode ? `${activeNode.name} · ${siteName}` : `${config.site_title || siteName} · komari-asciiterm`
   }, [activeNode, siteName, config.site_title])
 
+  // Full-character mode: publish the shared cell size before the pond mounts,
+  // so DOM text and canvas glyphs share one grid.
+  useEffect(() => {
+    if (config.char_mode) measureCharGrid()
+  }, [config.char_mode])
+
   const summary = useMemo(() => {
     const online = list.filter((n) => n.online && n.metrics)
     return {
@@ -93,8 +100,8 @@ export default function App() {
   }, [list])
 
   return (
-    <div className="terminal-app">
-      <PondBackground show={config.pond} follow={config.koi_follow} />
+    <div className="terminal-app" data-char-mode={config.char_mode ? "on" : "off"}>
+      <PondBackground show={config.pond} follow={config.koi_follow} charMode={config.char_mode} />
       {config.crt !== false && (
         <>
           <div className="crt-scanlines" aria-hidden />

@@ -23,6 +23,23 @@ export interface Scene {
   cell?(x: number, y: number): Glyph | null;
 }
 
+// [patch] Full-character mode: the host supplies a text-avoidance mask plus
+// an optional shared character grid, so DOM text and canvas glyphs land on the
+// exact same cells. `refresh` is called once per drawn frame and self-throttles.
+export interface CharMaskLike {
+  mask: Uint8Array
+  tones: Uint8Array
+  cols: number
+  rows: number
+  refresh(cols: number, rows: number, now: number): void
+}
+export interface GridMetrics { cw: number; lh: number; font: string }
+
+// [patch] Halo cells (water immediately around a word) are dimmed, and tinted
+// by the node row they belong to: 1 ok, 2 warn, 3 hot, 4 offline.
+const HALO_COLORS = ["", "#3f7a58", "#8a5a28", "#8f4230", "#4a5750"]
+const HALO_ALPHA = 0.74
+
 export interface MountOptions {
   // glyph size in CSS px (default 14)
   fontSize?: number;
@@ -54,6 +71,12 @@ export interface MountOptions {
   // [patch] Koi scene: when true the fish circle the pointer instead of being
   // startled away. Host-configurable (theme setting `koi_follow`). Default false.
   followMouse?: boolean;
+  // [patch] Shared character grid from the DOM text layer. When set, the canvas
+  // uses these exact cell metrics instead of measuring its own font.
+  grid?: () => GridMetrics;
+  // [patch] Text-avoidance mask. Water glyphs are cleared under words and dimmed
+  // in a halo around them, so content and animation share one plane.
+  charMask?: CharMaskLike;
 }
 
 export interface PondHandle {
@@ -79,7 +102,7 @@ const STILL_MS = 6000; // a reduced-motion still shows the scene this far in (ko
 // the box size; drawing pauses while the canvas is off-screen or the tab is hidden.
 export function mountPond(target: HTMLElement, options: MountOptions = {}): PondHandle {
   const fontSize = options.fontSize ?? 14;
-  const lineH = fontSize * (options.lineHeight ?? 1.2);
+  let lineH = fontSize * (options.lineHeight ?? 1.2);
   const font = `${fontSize}px ${options.fontFamily ?? "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"}`;
   // [patch] Read the floor colour at draw time. POND_BG_HEX is a live binding that
   // setWaterTheme() swaps with the palette; caching it here left a dark floor under
@@ -113,7 +136,8 @@ export function mountPond(target: HTMLElement, options: MountOptions = {}): Pond
   // [patch] Ambient water surface. Density comes from `ambient` (0 disables).
   let ambientField: AmbientField | null = null;
   const ambient = options.ambient ?? 0;
-  const aspect = lineH / (fontSize * 0.6); // row height / typical cell width
+  let aspect = lineH / (fontSize * 0.6); // row height / typical cell width
+  const charMask = options.charMask ?? null;
 
   function resize() {
     const box = canvas.getBoundingClientRect();
@@ -122,11 +146,21 @@ export function mountPond(target: HTMLElement, options: MountOptions = {}): Pond
     canvas.width = Math.max(1, Math.round(box.width * dpr));
     canvas.height = Math.max(1, Math.round(box.height * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.font = font;
+    // [patch] In full-character mode the DOM publishes the exact cell metrics;
+    // otherwise measure the canvas font as before.
+    const grid = options.grid?.();
+    if (grid) {
+      cellW = grid.cw;
+      lineH = grid.lh;
+      ctx.font = `${fontSize}px ${grid.font}`;
+    } else {
+      ctx.font = font;
+    }
     ctx.textBaseline = "middle";
-    cellW = ctx.measureText("M").width || fontSize * 0.6;
-    const c = Math.floor(box.width / cellW);
-    const r = Math.floor(box.height / lineH);
+    if (!grid) cellW = ctx.measureText("M").width || fontSize * 0.6;
+    aspect = lineH / cellW;
+    const c = Math.max(1, Math.floor(box.width / cellW));
+    const r = Math.max(1, Math.floor(box.height / lineH));
     // a new grid resets the scene, so anything swimming re-enters from the edges
     if (c !== cols || r !== rows) {
       cols = c;
@@ -148,9 +182,16 @@ export function mountPond(target: HTMLElement, options: MountOptions = {}): Pond
     const { W, field } = scene;
     const w = Math.min(cols, W);
     const h = Math.min(rows, scene.H);
+    // [patch] Rebuild the text-avoidance mask only when the DOM changed. The
+    // mask is in the same character grid as the water, so words carve a clean
+    // channel through the surface instead of being covered by it.
+    if (charMask) charMask.refresh(cols, rows, performance.now());
+    const cm = charMask && charMask.cols === cols && charMask.rows === rows ? charMask : null;
     for (let y = 0; y < h; y += 1) {
       const py = (y + 0.5) * lineH;
       for (let x = 0; x < w; x += 1) {
+        const cell = cm ? cm.mask[y * cols + x] : 0;
+        if (cell === 1) continue; // under a word: leave the background clean
         let g = scene.cell?.(x, y) ?? null;
         if (!g) {
           let b = 0;
@@ -170,10 +211,20 @@ export function mountPond(target: HTMLElement, options: MountOptions = {}): Pond
           } else continue;
         }
         if (!g) continue;
-        ctx.fillStyle = g.color;
+        if (cell === 2) {
+          // Halo: dim the water around words, and tint it with the node row's
+          // status so the data bleeds into the surface.
+          const tone = cm!.tones[y * cols + x];
+          ctx.globalAlpha = HALO_ALPHA;
+          ctx.fillStyle = HALO_COLORS[tone] || g.color;
+        } else {
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = g.color;
+        }
         ctx.fillText(g.ch, x * cellW, py);
       }
     }
+    ctx.globalAlpha = 1;
   }
 
   // [patch] pointer → ripples. The canvas carries `pointer-events:none` so it can
