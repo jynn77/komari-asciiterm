@@ -10,10 +10,14 @@
   --dim: #56645d;
   --line: #2c3531;
   --green: #43f08a;
-  /* Meters get their own green: two steps brighter than --green, because a
-     10-cell bar of blocks has far less ink than a glyph of text and would
-     otherwise read as a dark smear. */
-  --bar-on: #7bffab;
+  /* Meter inks. A 10-cell bar of blocks carries far less ink than a glyph of
+     text, so each band is a step brighter than its text counterpart. The ramp
+     is green → blue → yellow → red: colour climbs with the load, which lets a
+     column of bars be read as a shape before any number is parsed. */
+  --bar-on: #7def4a;
+  --bar-cool: #59b8f2;
+  --bar-warn: #f6e03a;
+  --bar-hot: #ff5757;
   --bar-track: #1d3a2e;
   --orange: #ff9d3b;
   --red: #ff6a3d;
@@ -171,6 +175,9 @@ a:hover { text-decoration: underline; }
 .ascii-bar { white-space: pre; letter-spacing: -0.04em; display: inline-block; vertical-align: middle; }
 .bar-fill { color: inherit; }
 .ascii-bar.tone-ok .bar-fill { color: var(--bar-on); }
+.ascii-bar.tone-cool .bar-fill { color: var(--bar-cool); }
+.ascii-bar.tone-warn .bar-fill { color: var(--bar-warn); }
+.ascii-bar.tone-hot .bar-fill { color: var(--bar-hot); }
 .bar-empty { color: var(--bar-track) !important; }
 .tone-ok { color: var(--green) !important; }
 .tone-warn { color: var(--orange) !important; }
@@ -179,6 +186,13 @@ a:hover { text-decoration: underline; }
 .tone-timeout { color: var(--red) !important; }
 .tone-none { color: var(--line) !important; }
 .sparkline { display: inline-block; vertical-align: middle; white-space: pre; letter-spacing: -0.08em; opacity: 0.72; overflow: hidden; max-width: 100%; }
+/* The history strip is the meter's tail, so it wears the meter's ink rather
+   than the text orange/red — otherwise a 74% row would show a yellow bar next
+   to an orange strip. */
+.sparkline.tone-ok { color: var(--bar-on) !important; }
+.sparkline.tone-cool { color: var(--bar-cool) !important; }
+.sparkline.tone-warn { color: var(--bar-warn) !important; }
+.sparkline.tone-hot { color: var(--bar-hot) !important; }
 
 .boot-lines { display: grid; gap: 7px; padding: 18px 4px; color: var(--muted); }
 
@@ -189,13 +203,14 @@ a:hover { text-decoration: underline; }
 .kv > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; }
 .kv dt { color: var(--dim); }
 .kv dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
-/* label · meter · history · number. The meter and the history sit together on
-   the left — the bar is the instant reading, the strip the last hour — and the
-   percentage closes the row flush right, so the four figures line up as a
-   column and can be compared at a glance. */
+/* label · meter · history · number. The meter anchors the left as the instant
+   reading; the last hour runs into the figure on the right, so the four
+   percentages close as one column and can be compared at a glance. */
 .resource-row { display: grid; grid-template-columns: 42px auto minmax(0, 1fr) 46px; align-items: center; gap: 8px; min-height: 25px; }
 .resource-row > span:first-child { color: var(--dim); }
-.resource-row > .sparkline { grid-column: 3; margin-left: calc(var(--cw, 8.4px) * 1.5); }
+/* The strip hugs the figure at the end of the row, so the history and the
+   instant reading are one block on the right and the meter keeps the left. */
+.resource-row > .sparkline { grid-column: 3; justify-self: end; }
 /* Placed, not auto-flowed: the swap row has no history strip, and it still has
    to land its figure in the same column as the other three. */
 .resource-row > b { grid-column: 4; color: var(--text); font-weight: 400; text-align: right; font-variant-numeric: tabular-nums; }
@@ -309,13 +324,14 @@ a:hover { text-decoration: underline; }
   min-height: var(--lh, 19px);
   padding: 0;
   background-image: none;
-  /* Columns snap to whole characters, so every value starts on a cell edge.
-     NODE is capped: names are short, and letting it take all the free space
-     left a hole in the middle of every row the width of a paragraph. The
-     slack goes to the numeric columns instead, where it just reads as
-     breathing room on either side of a meter. */
-  grid-template-columns: 3ch minmax(18ch, 24ch) 6ch minmax(12ch, 1fr) minmax(12ch, 1fr) minmax(12ch, 1fr) minmax(18ch, 1.2fr) minmax(8ch, 0.5fr);
-  gap: 1ch;
+  /* Columns are sized to their content and never stretched: growing them to
+     fill the panel turned every row into a full-bleed band of meters with
+     ragged holes between a value and the next column. Instead the row keeps
+     its natural column widths and the leftover goes into the gutters, evenly,
+     so a wide screen reads as an airy table rather than a stretched one. */
+  grid-template-columns: 3ch minmax(16ch, 22ch) 6ch 11ch 11ch 11ch 18ch 7ch;
+  column-gap: 2ch;
+  justify-content: space-between;
 }
 /* The char grid already fits its columns; the pixel min-width would force a
    horizontal scrollbar at 1024px. */

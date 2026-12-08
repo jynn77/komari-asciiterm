@@ -1,9 +1,11 @@
+import type { Tone } from "./Bar"
+
 const LEVELS = "▁▂▃▄▅▆▇█"
 
 export function Sparkline({ values, width = 24, tone = "ok" }: {
   values: readonly number[]
   width?: number
-  tone?: "ok" | "warn" | "hot" | "muted"
+  tone?: Tone
 }) {
   if (!values.length) return <span className={`sparkline tone-${tone}`}>{"─".repeat(width)}</span>
   const recent = values.slice(-width)

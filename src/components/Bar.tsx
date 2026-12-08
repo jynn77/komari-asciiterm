@@ -1,4 +1,4 @@
-type Tone = "ok" | "warn" | "hot" | "muted"
+export type Tone = "ok" | "cool" | "warn" | "hot" | "muted"
 
 /**
  * `▆` is the meter's only glyph: lower three-quarters of a cell, so a run of
@@ -25,8 +25,14 @@ export function Bar({ value, width = 10, tone = "ok", label }: {
   )
 }
 
+/**
+ * Load colour runs green → blue → yellow → red. Four bands, not three: a single
+ * jump from green to red leaves everything between 50% and 90% reading as
+ * "fine", and the blue band also keeps the meters from being a wall of one hue.
+ */
 export function toneFor(value: number): Tone {
-  if (value >= 90) return "hot"
+  if (value >= 88) return "hot"
   if (value >= 70) return "warn"
+  if (value >= 50) return "cool"
   return "ok"
 }
