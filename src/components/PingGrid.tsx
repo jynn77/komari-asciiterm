@@ -10,7 +10,12 @@ function toneOf(value: number | null | undefined): "none" | "ok" | "warn" | "hot
   return "ok"
 }
 
-const GLYPH = { none: "·", ok: "░", warn: "▒", hot: "▓", timeout: "█" }
+/* Block glyphs are full-cell: a run of `░▒▓` paints a solid band as tall as the
+   line, which reads as a wall rather than as a trace. The lower blocks keep the
+   same advance width and baseline, so the grid is unchanged, but each cell only
+   inks its bottom fraction — the strip becomes a hairline where a link is fine
+   and grows taller where it isn't, which is the shape the eye should catch. */
+const GLYPH = { none: "·", ok: "▂", warn: "▃", hot: "▄", timeout: "▅" }
 
 function seriesOf(points: ThemePingPoint[], taskId: number, start: number, end: number, count: number) {
   const bucket = (end - start) / count

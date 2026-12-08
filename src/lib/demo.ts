@@ -122,12 +122,16 @@ export function demoHistory(path: string): unknown {
     loss[tid] = Number((0.2 + t * 0.7).toFixed(1))
     for (let i = 0; i < count; i++) {
       const w = wave(id + task * 11, i)
-      // Occasional timeouts render as the solid █ cell in the grid.
+      // Occasional timeouts render as the tallest cell in the grid, and a few
+      // scattered spikes push a probe past the yellow band so the demo shows
+      // the whole green → blue → yellow → red ramp rather than one hue.
       const timeout = Math.sin(id * 3.1 + task * 5.7 + i * 0.83) > 0.985
+      const spike = Math.sin(id * 1.7 + task * 4.3 + i * 0.31) > 0.94
+      const base = 18 + t * 22 + w * (35 + t * 18) + wave(task, i * 7) * 9
       ping.push({
         task_id: task,
         ts: start + i * step,
-        latency: timeout ? null : Math.round(18 + t * 22 + w * (35 + t * 18) + wave(task, i * 7) * 9),
+        latency: timeout ? null : Math.round(base * (spike ? 2.4 : 1)),
       })
     }
   })

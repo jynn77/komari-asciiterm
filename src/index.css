@@ -197,6 +197,14 @@ a:hover { text-decoration: underline; }
 .sparkline.tone-cool { color: var(--bar-cool) !important; }
 .sparkline.tone-warn { color: var(--bar-warn) !important; }
 .sparkline.tone-hot { color: var(--bar-hot) !important; }
+/* Latency wears the meter inks too, climbing the same green → blue → yellow →
+   red ramp, so a slow probe turns the same colour a loaded node would. The
+   text tones above stay for glyphs that mean something else (↑ traffic, link
+   lost), where orange and red are words rather than levels. */
+.ping-cell.tone-ok, .ping-value.tone-ok { color: var(--bar-on) !important; }
+.ping-cell.tone-warn, .ping-value.tone-warn { color: var(--bar-cool) !important; }
+.ping-cell.tone-hot, .ping-value.tone-hot { color: var(--bar-warn) !important; }
+.ping-cell.tone-timeout, .ping-value.tone-timeout { color: var(--bar-hot) !important; }
 
 .boot-lines { display: grid; gap: 7px; padding: 18px 4px; color: var(--muted); }
 
