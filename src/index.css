@@ -54,8 +54,15 @@ a:hover { text-decoration: underline; }
    instead of ending up in the middle of an empty screen. */
 .terminal-app { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; position: relative; }
 /* The pond fills the viewport, but it is wallpaper: keep it faint so the
-   character grid never competes with the terminal text drawn above it. */
-.pond-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0.38; }
+   character grid never competes with the terminal text drawn above it.
+   Width is `100vw`, not `100%`: the list and a node page differ enough in
+   height that the scrollbar comes and goes as you move between them, and a
+   `100%` canvas narrows with it. The pond's grid is derived from the canvas
+   box, so a 15px change crosses a cell boundary, the engine drops the scene and
+   the koi re-enter from the edges — which reads as the page refreshing behind
+   you. Viewport width is the same with or without the scrollbar, so the water
+   and the fish stay exactly where they were. */
+.pond-canvas { position: fixed; inset: 0; width: 100vw; height: 100%; z-index: 0; pointer-events: none; opacity: 0.38; }
 /* Full-character mode raises the pond — see the rule next to the char-mode
    block below. */
 .crt-scanlines, .crt-vignette { position: fixed; inset: 0; pointer-events: none; }
