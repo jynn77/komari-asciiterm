@@ -1,6 +1,10 @@
 import manifest from "../../komari-theme.json"
 import { api } from "@/lib/api"
+import { DEMO } from "@/lib/demo"
 import type { KPublic } from "@/lib/komari"
+
+/** The manifest is the single source of truth; the UI must never hard-code it. */
+export const VERSION = (manifest as { version?: string }).version ?? "0.0.0"
 
 export type Config = {
   site_title: string
@@ -10,6 +14,7 @@ export type Config = {
   show_ping: boolean
   ping_hours: "1" | "6" | "24"
   pond: boolean
+  crt: boolean
   koi_follow: boolean
 }
 
@@ -53,7 +58,7 @@ const pick = (saved: Record<string, unknown>) =>
   ) as Config
 
 export const DEFAULTS = pick({})
-const CACHE_KEY = "xiaow:config"
+const CACHE_KEY = "asciiterm:config"
 
 export function cachedConfig(): Config | null {
   try {
@@ -66,17 +71,36 @@ export function cachedConfig(): Config | null {
   }
 }
 
+/** `?settings={"crt":false}` overrides saved settings — handy for previews. */
+function urlSettings(): Record<string, unknown> {
+  if (typeof location === "undefined") return {}
+  const raw = new URLSearchParams(location.search).get("settings")
+  if (!raw) return {}
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {}
+  } catch {
+    return {}
+  }
+}
+
 export function loadConfig(): Promise<Config> {
+  const override = urlSettings()
+  const apply = (saved: Record<string, unknown>): Config => {
+    const cfg = pick({ ...saved, ...override })
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(CACHE_KEY, JSON.stringify(cfg))
+    } catch {
+      // Ignore storage errors.
+    }
+    return cfg
+  }
+  // A backend-less preview must never wait on (or retry) /api/public.
+  if (DEMO) return Promise.resolve(apply({}))
   return api<KPublic["data"]>("/public")
     .then((data) => {
       const saved = (data?.theme_settings && typeof data.theme_settings === "object" ? data.theme_settings : {}) as Record<string, unknown>
-      const cfg = pick(saved)
-      try {
-        if (typeof localStorage !== "undefined") localStorage.setItem(CACHE_KEY, JSON.stringify(cfg))
-      } catch {
-        // Ignore storage errors.
-      }
-      return cfg
+      return apply(saved)
     })
-    .catch(() => cachedConfig() ?? DEFAULTS)
+    .catch(() => apply((cachedConfig() ?? {}) as Record<string, unknown>))
 }

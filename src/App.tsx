@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { api, useNodes } from "@/lib/api"
 import type { KMe, KPublic } from "@/lib/komari"
-import { cachedConfig, DEFAULTS, loadConfig, type Config } from "@/lib/config"
-import { demoNodes } from "@/lib/demo"
+import { cachedConfig, DEFAULTS, loadConfig, VERSION, type Config } from "@/lib/config"
+import { DEMO, demoNodes } from "@/lib/demo"
 import { bytes, clock, speed } from "@/lib/format"
 import { AsciiLogo } from "./components/AsciiLogo"
 import { NodeDetail } from "./components/NodeDetail"
@@ -15,10 +15,8 @@ function readRoute(): number | null {
   return match ? Number(match[1]) : null
 }
 
-const DEMO = new URLSearchParams(location.search).get("demo") === "1"
-
 export default function App() {
-  const live = useNodes()
+  const live = useNodes(!DEMO)
   const nodes = DEMO ? demoNodes : live.nodes
   const error = DEMO ? null : live.error
   const [config, setConfig] = useState<Config>(() => cachedConfig() ?? DEFAULTS)
@@ -30,8 +28,10 @@ export default function App() {
 
   useEffect(() => {
     void loadConfig().then(setConfig)
-    void api<KPublic["data"]>("/public").then((d) => { if (d?.sitename) setSiteName(d.sitename) }).catch(() => {})
-    void api<KMe>("/me").then(setMe).catch(() => {})
+    if (!DEMO) {
+      void api<KPublic["data"]>("/public").then((d) => { if (d?.sitename) setSiteName(d.sitename) }).catch(() => {})
+      void api<KMe>("/me").then(setMe).catch(() => {})
+    }
     const timer = setInterval(() => setNow(new Date()), 1000)
     const sync = () => setRoute(readRoute())
     addEventListener("popstate", sync)
@@ -95,8 +95,12 @@ export default function App() {
   return (
     <div className="terminal-app">
       <PondBackground show={config.pond} follow={config.koi_follow} />
-      <div className="crt-scanlines" aria-hidden />
-      <div className="crt-vignette" aria-hidden />
+      {config.crt !== false && (
+        <>
+          <div className="crt-scanlines" aria-hidden />
+          <div className="crt-vignette" aria-hidden />
+        </>
+      )}
 
       <div className="terminal-shell">
         <header className="terminal-header">
@@ -104,13 +108,13 @@ export default function App() {
             <AsciiLogo text="ASCIITERM" />
             <div className="brand-sub">
               <span className="brand-name">{config.site_title || siteName}</span>
-              <span className="muted">komari-asciiterm // v1.0.0</span>
+              <span className="muted">komari-asciiterm // v{VERSION}</span>
             </div>
           </div>
           <div className="header-status">
             <span className={error ? "tone-hot" : "tone-ok"}>{error ? "× link interrupted" : "● live"}</span>
             <span className="header-clock">{clock(now)}</span>
-            {me?.logged_in && <a href="/admin/nodes" className="admin-link">[ admin ]</a>}
+            {me?.logged_in && <a href="/admin" className="admin-link">[ admin ]</a>}
           </div>
         </header>
 

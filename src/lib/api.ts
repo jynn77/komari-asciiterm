@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 
 import { readNodesSnapshot, recordNodesSnapshot } from "./admin.ts"
+import { DEMO, demoHistory } from "./demo.ts"
 import { whenStill } from "./still.ts"
 import {
   type KLive, type KLoadHistory, type KNode, type KPingHistory,
@@ -247,6 +248,9 @@ function historyPump() {
   }
 }
 export function history<T>(path: string, priority = false, attempt = 0): Promise<T> {
+  // A backend-less preview answers from the built-in series instead of waiting
+  // on /api/records (which the dev proxy cannot serve).
+  if (DEMO) return Promise.resolve(demoHistory(path) as T)
   const route = komariHistoryPath(path)
   return new Promise<T>((resolve, reject) => {
     const run = () => {
@@ -383,7 +387,7 @@ export function reuseNodes(previous: Map<number, Node>, next: Node[]): Node[] {
  * into the single `Node[]` the rest of the theme expects. Polling is the
  * fallback when the socket cannot be held open.
  */
-export function useNodes() {
+export function useNodes(enabled = true) {
   const [nodes, setNodes] = useState<Node[] | null>(() => {
     const cached = readNodesSnapshot<Node>()
     if (!cached) return null
@@ -395,6 +399,9 @@ export function useNodes() {
   const [closed, setClosed] = useState(false)
 
   useEffect(() => {
+    // In ?demo=1 mode the list comes from demoNodes; skip the WS/reconnect
+    // loop entirely so the console stays quiet and nothing hits /api.
+    if (!enabled) return
     let socket: WebSocket | null = null
     let poll: ReturnType<typeof setInterval> | null = null
     let retry: ReturnType<typeof setTimeout> | null = null
@@ -569,7 +576,7 @@ export function useNodes() {
       removeEventListener("pagehide", save)
       pause()
     }
-  }, [])
+  }, [enabled])
 
   return { nodes, error, closed }
 }

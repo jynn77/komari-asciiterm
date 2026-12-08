@@ -100,8 +100,10 @@ export function mountPond(target: HTMLElement, options: MountOptions = {}): Pond
     canvas.style.cssText = "display:block;width:100%;height:100%;";
     target.appendChild(canvas);
   }
-  // [patch] Let the host class the canvas like its other scenes.
-  if (options.className) canvas.className = options.className;
+  // [patch] Add, never replace: the host page styles the canvas with its own
+  // class (.pond-canvas here) to fill the viewport. Assigning className wiped
+  // that out, leaving a 300x150 default canvas with the pond in one corner.
+  if (options.className) canvas.classList.add(options.className);
   const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
 
   let cellW = fontSize * 0.6;

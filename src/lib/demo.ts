@@ -1,4 +1,8 @@
 import type { Node } from "./api.ts"
+import type { ThemeHistory, ThemePingPoint, ThemePoint } from "./komari.ts"
+
+/** `?demo=1` runs the whole theme without a Komari backend. */
+export const DEMO = typeof location !== "undefined" && new URLSearchParams(location.search).get("demo") === "1"
 
 function metrics(cpu: number, memUsed: number, memTotal: number, diskUsed: number, diskTotal: number, rx: number, tx: number, uptimeSeconds: number) {
   return {
@@ -61,3 +65,72 @@ export const demoNodes: Node[] = [
   { ...base, id: 7, name: "kr-07 · 首尔", country: "KR", group: "亚太", online: true, mem_total: 8 * 1024 ** 3, swap_total: 4 * 1024 ** 3, disk_total: 80 * 1024 ** 3, metrics: metrics(35, 4.4 * 1024 ** 3, 8 * 1024 ** 3, 22 * 1024 ** 3, 80 * 1024 ** 3, 9_800_000, 2_800_000, 432000) },
   { ...base, id: 8, name: "ca-08 · 多伦多", country: "CA", group: "美洲", online: true, mem_total: 16 * 1024 ** 3, swap_total: 8 * 1024 ** 3, disk_total: 160 * 1024 ** 3, metrics: metrics(54, 9.2 * 1024 ** 3, 16 * 1024 ** 3, 71 * 1024 ** 3, 160 * 1024 ** 3, 7_100_000, 1_900_000, 1209600) },
 ]
+
+// ---------------------------------------------------------------------------
+// Backend-less history. The detail page asks history() for metrics and ping;
+// without a hub those requests would hang and the sparklines / latency grid
+// would stay empty. Generate a deterministic, slowly waving series instead so
+// ?demo=1 previews the whole theme (and screenshots stay stable).
+// ---------------------------------------------------------------------------
+
+const DEMO_PROBES: Record<string, string> = { "1": "电信", "2": "联通", "3": "移动" }
+
+/** A smooth, repeatable 0..1 wobble — no Math.random, so previews never flicker. */
+function wave(seed: number, i: number): number {
+  const a = Math.sin(seed * 1.7 + i * 0.13)
+  const b = Math.sin(seed * 0.9 + i * 0.047 + 1.3)
+  const c = Math.sin(seed * 2.3 + i * 0.31 + 2.1)
+  return (a * 0.6 + b * 0.3 + c * 0.1 + 1) / 2
+}
+
+export function demoHistory(path: string): unknown {
+  const match = path.match(/^\/nodes\/(\d+)\/metrics\?(.*)$/)
+  if (!match) return null
+  const id = Number(match[1])
+  const params = new URLSearchParams(match[2])
+  const hours = Math.max(1, Number(params.get("hours")) || 1)
+  const step = 60
+  const now = Math.floor(Date.now() / 1000)
+  const start = now - hours * 3600
+  const count = hours * 60
+
+  if (params.get("series") !== "ping") {
+    const metrics: ThemePoint[] = Array.from({ length: count }, (_, i) => {
+      const w = wave(id, i)
+      const mem = 3 * 1024 ** 3
+      const disk = 40 * 1024 ** 3
+      return {
+        ts: start + i * step,
+        cpu: Math.round(18 + w * 62 + wave(id + 5, i * 4) * 8),
+        mem_used: mem * (0.35 + w * 0.3),
+        disk_used: disk * 0.42,
+        net_rx: 1_000_000 + w * 18_000_000,
+        net_tx: 500_000 + wave(id + 2, i) * 5_000_000,
+        swap_used: 1024 ** 3 * (0.1 + w * 0.1),
+        tcp: 30 + Math.round(w * 60),
+        udp: 12 + Math.round(w * 20),
+        procs: 80 + Math.round(w * 40),
+      }
+    })
+    return { metrics, step }
+  }
+
+  const ping: ThemePingPoint[] = []
+  const loss: Record<string, number> = {}
+  Object.keys(DEMO_PROBES).forEach((tid, t) => {
+    const task = Number(tid)
+    loss[tid] = Number((0.2 + t * 0.7).toFixed(1))
+    for (let i = 0; i < count; i++) {
+      const w = wave(id + task * 11, i)
+      // Occasional timeouts render as the solid █ cell in the grid.
+      const timeout = Math.sin(id * 3.1 + task * 5.7 + i * 0.83) > 0.985
+      ping.push({
+        task_id: task,
+        ts: start + i * step,
+        latency: timeout ? null : Math.round(18 + t * 22 + w * (35 + t * 18) + wave(task, i * 7) * 9),
+      })
+    }
+  })
+  const history: ThemeHistory = { metrics: [], ping, probes: { ...DEMO_PROBES }, loss, step }
+  return history
+}

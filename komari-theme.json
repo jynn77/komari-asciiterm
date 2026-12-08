@@ -5,7 +5,7 @@
     "zh-CN": "全字符终端风格 Komari 主题：等宽框线面板、字符进度条、三网延迟字符网格与 xiao.sh 同款灵鲤水面。",
     "en": "An all-character terminal theme for Komari: monospace panels, ASCII meters, latency glyph grids and a living koi pond."
   },
-  "version": "1.0.1",
+  "version": "1.0.2",
   "author": "jynn77",
   "url": "https://github.com/jynn77/komari-asciiterm",
   "preview": "preview.png",
@@ -51,6 +51,11 @@
         "key": "pond", "type": "switch", "default": true,
         "name": { "zh-CN": "显示灵鲤水面", "en": "Show koi pond" },
         "help": "xiao.sh 同款字符水面与锦鲤背景，关闭后为纯终端黑底"
+      },
+      {
+        "key": "crt", "type": "switch", "default": true,
+        "name": { "zh-CN": "CRT 扫描线", "en": "CRT scanlines" },
+        "help": "叠加扫描线与暗角效果，关闭后画面更清晰"
       },
       {
         "key": "koi_follow", "type": "switch", "default": true,

@@ -25,7 +25,7 @@ export function NodeTable({ nodes, onSelect, selectedId }: {
       </div>
       <div className="node-table" role="table" aria-label="节点列表">
         <div className="node-row node-row-head" role="row">
-          <span>#</span><span>NODE</span><span>REG</span><span>CPU</span><span>MEM</span><span className="col-disk">DISK</span><span>NET ↓/↑</span><span>UP</span>
+          <span>#</span><span>NODE</span><span className="col-reg">REG</span><span>CPU</span><span className="col-mem">MEM</span><span className="col-disk">DISK</span><span className="col-net">NET ↓/↑</span><span className="col-up">UP</span>
         </div>
         {filtered.map((n, i) => {
           const m = n.metrics
@@ -46,12 +46,12 @@ export function NodeTable({ nodes, onSelect, selectedId }: {
                 <span className="status-dot">{n.online ? "●" : "○"}</span>
                 {truncate(n.name, 24)}
               </span>
-              <span className="node-region">[{n.country || "??"}]</span>
+              <span className="node-region col-reg">[{n.country || "??"}]</span>
               <span className="node-meter">
                 <Bar value={cpu} width={7} tone={n.online ? toneFor(cpu) : "muted"} />
                 <span className="meter-value">{n.online ? `${Math.round(cpu)}%` : "—"}</span>
               </span>
-              <span className="node-meter">
+              <span className="node-meter col-mem">
                 <Bar value={mem} width={7} tone={n.online ? toneFor(mem) : "muted"} />
                 <span className="meter-value">{n.online ? `${Math.round(mem)}%` : "—"}</span>
               </span>
@@ -59,8 +59,8 @@ export function NodeTable({ nodes, onSelect, selectedId }: {
                 <Bar value={disk} width={7} tone={n.online ? toneFor(disk) : "muted"} />
                 <span className="meter-value">{n.online ? `${Math.round(disk)}%` : "—"}</span>
               </span>
-              <span className="node-net">{n.online && m ? `${speed(m.net_rx)} ${speed(m.net_tx)}` : "—"}</span>
-              <span className="node-uptime">{n.online && m ? uptime(m.uptime) : "—"}</span>
+              <span className="node-net col-net">{n.online && m ? `${speed(m.net_rx)} ${speed(m.net_tx)}` : "—"}</span>
+              <span className="node-uptime col-up">{n.online && m ? uptime(m.uptime) : "—"}</span>
             </button>
           )
         })}

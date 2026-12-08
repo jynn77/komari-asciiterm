@@ -1,5 +1,5 @@
 /** Session snapshots keep the first paint instant when Komari hands off between pages. */
-const NODES_KEY = "xiaow:nodes"
+const NODES_KEY = "asciiterm:nodes"
 
 function readSession<T>(key: string): T | null {
   try {
