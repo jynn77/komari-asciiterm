@@ -456,7 +456,12 @@ a:hover { text-decoration: underline; }
 [data-char-mode="on"] .detail-ping { border-top: 0; }
 [data-char-mode="on"] .table-toolbar input { border-bottom-color: var(--frame, #4d7360); }
 [data-char-mode="on"] .sparkline { opacity: 1; letter-spacing: 0; }
-[data-char-mode="on"] .bar-empty { color: #2c463b !important; }
+/* The empty half of a meter is a window into the page's water (the span is a
+   `data-water-pane`, see charMask.ts), so its own `▆` ink goes transparent and
+   the canvas draws the surface into those cells. The fill's waterline is then
+   the whole gauge: the surface behind it is already a field of `; : x +`, and a
+   frame would only fence off water that belongs to the same pond. */
+[data-char-mode="on"] .bar-empty { color: transparent !important; }
 /* Split row on the water. One stat per line only works when the figure is
    glued to its label: pushed apart across this panel a label and its figure
    sit forty characters from each other, and pulled back to the left frame the

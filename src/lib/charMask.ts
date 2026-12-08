@@ -9,10 +9,11 @@
  */
 import { type CharMetrics } from "./charGrid"
 
-/** 0 = open water, 1 = text (clear), 2 = halo (dim / data-tinted). */
+/** 0 = open water, 1 = text (clear), 2 = halo (dim / data-tinted), 3 = pane (water window). */
 export const CELL_WATER = 0
 export const CELL_TEXT = 1
 export const CELL_HALO = 2
+export const CELL_PANE = 3
 
 const GAP_FILL = 2 // bridge runs of blank cells shorter than this between words
 const HALO_SPAN = 1 // dim water characters this many cells either side of a word
@@ -126,6 +127,10 @@ export class CharMask {
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const text = node.nodeValue
       if (!text || !text.trim()) continue
+      // A pane's glyphs are invisible placeholders (see step 4b): clearing the
+      // water behind them is what would punch a hole in the track, and the pane
+      // pass marks those cells itself.
+      if (node.parentElement?.closest("[data-water-pane]")) continue
       const host = node.parentElement
       const hb = host?.getBoundingClientRect()
       const tone = (host?.closest<HTMLElement>("[data-char-tone]")?.dataset.charTone ?? "0") as CharTone | "0"
@@ -202,6 +207,25 @@ export class CharMask {
       const opaque = (s.background && s.background !== "transparent") ||
         (s.backgroundColor && s.backgroundColor !== "transparent") || !!s.border
       if (opaque) mark(el.getBoundingClientRect())
+    }
+
+    // 4b. Panes: the empty half of a meter is a window, not a gap. It wins over
+    //     the text and halo around it, so the same water that fills the page
+    //     also fills the track — the bar ends where its fill ends, and nothing
+    //     is painted over the surface behind it. Laid on its own bounds, since
+    //     `mark()` pads a quarter cell and that padding would eat the first and
+    //     last cell of a seven-cell track.
+    for (const el of this.root.querySelectorAll<HTMLElement>("[data-water-pane]")) {
+      const r = el.getBoundingClientRect()
+      if (r.width <= 0.5 || r.height <= 0.5) continue
+      const x0 = clamp(Math.round((r.left - base.left) / cw), 0, cols - 1)
+      const x1 = clamp(Math.round((r.right - base.left) / cw) - 1, 0, cols - 1)
+      const y0 = clamp(Math.floor((r.top - base.top + lh * 0.25) / lh), 0, rows - 1)
+      const y1 = clamp(Math.floor((r.bottom - base.top - lh * 0.25) / lh), 0, rows - 1)
+      if (x1 < x0) continue
+      for (let y = y0; y <= y1; y += 1) {
+        for (let x = x0; x <= x1; x += 1) mask[y * cols + x] = CELL_PANE
+      }
     }
 
     // 5. Dilate: fill short gaps between words on the same line, and add a

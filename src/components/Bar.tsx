@@ -4,8 +4,13 @@ export type Tone = "ok" | "cool" | "warn" | "hot" | "muted"
  * `▆` is the meter's only glyph: lower three-quarters of a cell, so a run of
  * them reads as one solid bar with a flat base and — unlike `█` or `░` — leaves
  * a sliver of the cell above untouched, which keeps the water showing through.
- * The empty part of the track is the same glyph in a much darker ink, so the
- * bar keeps a constant width and the number after it never shifts.
+ * The empty half of the track is the same glyph in the plate's ink, so the bar
+ * keeps a constant width and the number after it never shifts. In full-character
+ * mode that ink goes transparent and the span is declared a water pane: the
+ * canvas draws the page's own water into those cells, so the track reads as
+ * "the bar is this wide, and the pond runs on through it". No frame is needed —
+ * the surface is already a field of `; : x +`, and the fill's waterline marks
+ * the only edge a gauge has to show.
  */
 const CELL = "\u2586"
 
@@ -20,7 +25,7 @@ export function Bar({ value, width = 10, tone = "ok", label }: {
   return (
     <span className={`ascii-bar tone-${tone}`} aria-label={label ?? `${Math.round(pct)}%`}>
       <span className="bar-fill">{CELL.repeat(filled)}</span>
-      <span className="bar-empty">{CELL.repeat(width - filled)}</span>
+      <span className="bar-empty" data-water-pane>{CELL.repeat(width - filled)}</span>
     </span>
   )
 }
