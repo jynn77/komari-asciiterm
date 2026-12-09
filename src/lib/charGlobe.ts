@@ -104,6 +104,115 @@ export const GLOBE_GLYPHS: Record<GlobeStyle, GlobeGlyphs> = {
   },
 }
 
+/* The globe is canvas, so it cannot inherit CSS custom properties. It gets the
+   same three sheets as the pond: ink-green on the night water, violet on the
+   lavender sheet, ink-teal on the warm sheet. Layers keep their meaning — the
+   coast stays the brightest line, the nodes the only saturated marks. */
+export type GlobeMode = "dark" | "lavender" | "paper"
+
+/** Live ink for the parts drawn outside the glyph layers: callouts, caption. */
+export const GLOBE_INK = {
+  labelOn: "rgba(214,238,226,0.94)",
+  labelOff: "rgba(128,146,138,0.78)",
+  status: "rgba(122,140,132,0.8)",
+}
+
+const GLOBE_PALETTES: Record<GlobeMode, {
+  lines: string[]
+  dots: string[]
+  ink: typeof GLOBE_INK
+}> = {
+  dark: {
+    lines: [
+      "transparent",
+      "rgba(56,110,88,0.62)",
+      "rgba(120,196,162,0.72)",
+      "rgba(174,236,202,1)",
+      "rgba(120,196,162,0.72)",
+      "rgba(120,178,150,0.85)",
+      "rgba(128,146,138,0.8)",
+      "#43f08a",
+    ],
+    dots: [
+      "transparent",
+      "rgba(56,110,88,0.75)",
+      "rgba(67,240,138,0.22)",
+      "rgba(108,186,150,0.95)",
+      "rgba(146,204,176,0.52)",
+      "rgba(168,214,190,1)",
+      "rgba(128,146,138,0.85)",
+      "#43f08a",
+    ],
+    ink: {
+      labelOn: "rgba(214,238,226,0.94)",
+      labelOff: "rgba(128,146,138,0.78)",
+      status: "rgba(122,140,132,0.8)",
+    },
+  },
+  lavender: {
+    lines: [
+      "transparent",
+      "rgba(156,139,176,0.42)",
+      "rgba(140,120,162,0.62)",
+      "#6f4f8e",
+      "rgba(140,120,162,0.62)",
+      "rgba(111,79,142,0.72)",
+      "rgba(120,105,140,0.8)",
+      "#6f4f8e",
+    ],
+    dots: [
+      "transparent",
+      "rgba(156,139,176,0.5)",
+      "rgba(111,79,142,0.2)",
+      "rgba(111,79,142,0.82)",
+      "rgba(140,120,162,0.48)",
+      "rgba(111,79,142,0.92)",
+      "rgba(120,105,140,0.85)",
+      "#6f4f8e",
+    ],
+    ink: {
+      labelOn: "rgba(44,37,54,0.94)",
+      labelOff: "rgba(96,86,108,0.8)",
+      status: "rgba(96,86,108,0.8)",
+    },
+  },
+  paper: {
+    lines: [
+      "transparent",
+      "rgba(74,116,120,0.42)",
+      "rgba(74,116,120,0.66)",
+      "#0f766e",
+      "rgba(74,116,120,0.66)",
+      "rgba(15,118,110,0.72)",
+      "rgba(90,99,104,0.8)",
+      "#0f766e",
+    ],
+    dots: [
+      "transparent",
+      "rgba(74,116,120,0.5)",
+      "rgba(15,118,110,0.2)",
+      "rgba(15,118,110,0.82)",
+      "rgba(74,116,120,0.48)",
+      "rgba(15,118,110,0.92)",
+      "rgba(90,99,104,0.85)",
+      "#0f766e",
+    ],
+    ink: {
+      labelOn: "rgba(42,46,49,0.94)",
+      labelOff: "rgba(90,99,104,0.8)",
+      status: "rgba(90,99,104,0.8)",
+    },
+  },
+}
+
+/** Repaint the sphere's ink in place; the renderer reads these arrays per frame. */
+export function setGlobeTheme(mode: GlobeMode): void {
+  const p = GLOBE_PALETTES[mode]
+  GLOBE_GLYPHS.lines.colors.splice(0, 8, ...p.lines)
+  GLOBE_GLYPHS.dots.colors.splice(0, 8, ...p.dots)
+  Object.assign(GLOBE_INK, p.ink)
+}
+
 /** One callout label; the painter decides where it belongs, the host draws it. */
 export interface GlobeLabel {
   text: string

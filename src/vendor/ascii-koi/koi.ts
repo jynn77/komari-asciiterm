@@ -15,8 +15,10 @@ export const C_SUMI = 6; // Sanke's small black markings — dark slate
 export const C_PAD = 7;
 export const C_PETAL = 8;
 export const C_FLOWER = 9;
-// [patch] Two palettes: dark keeps the original pale koi on ink water; light
-// inverts to an ink-and-vermilion koi so it stays legible on warm paper.
+// [patch] A palette per sheet, matching komari-btop: dark keeps the original
+// pale koi on ink water, and each paper gets its own ink so the fish belongs to
+// the page instead of being pasted on it. The eye stays a shade off the body —
+// an ink dot on a white koi reads as a googly eye.
 const PAL_DARK = [
   "#000000", // index 0 = transparent, never drawn
   "#eef2f5",
@@ -29,16 +31,28 @@ const PAL_DARK = [
   "#f3a8c8",
   "#f2d36b",
 ];
-const PAL_LIGHT = [
+const PAL_LAVENDER = [
   "#000000",
-  "#33312d", // body base — ink, so the fish reads on paper
-  "#6b665c",
-  "#c8623f", // vermilion
-  "#9e3d24",
-  "#f5f4f1", // eye — light, on the dark body
-  "#1c1a17",
-  "#5f8a52",
-  "#d98aa8",
+  "#ffffff", // body base — white: the water carries the tint, the koi is the fish in it
+  "#dde9ef", // fin — a shade off the body so the tail still separates
+  "#cf5533", // vermilion
+  "#a83a1e",
+  "#c9d8e0", // eye — a shade off the body, never an ink dot
+  "#8fa3ae", // sumi
+  "#7fa86a",
+  "#e79ec0",
+  "#e8c46a",
+];
+const PAL_PAPER = [
+  "#000000",
+  "#fffdf9", // body base — warm white for the warm sheet
+  "#ece4d8",
+  "#c6502f",
+  "#9e3618",
+  "#d6d0c4", // eye — same rule on the warm sheet
+  "#a89f8e",
+  "#6f9159",
+  "#dd97b4",
   "#c9a227",
 ];
 export let PAL_HEX = PAL_DARK;
@@ -163,8 +177,8 @@ let FULL_GLYPH = glyphs(CP_FULL);
 let HALF_GLYPH = glyphs(CP_HALF);
 let EYE_GLYPH: Glyph = { ch: String.fromCharCode(CP_EYE), color: PAL_HEX[C_EYE] };
 // [patch] Rebuild the shared glyphs when the host switches its palette.
-export function setKoiTheme(dark: boolean): void {
-  PAL_HEX = dark ? PAL_DARK : PAL_LIGHT;
+export function setKoiTheme(mode: "dark" | "lavender" | "paper"): void {
+  PAL_HEX = mode === "dark" ? PAL_DARK : mode === "paper" ? PAL_PAPER : PAL_LAVENDER;
   FULL_GLYPH = glyphs(CP_FULL);
   HALF_GLYPH = glyphs(CP_HALF);
   EYE_GLYPH = { ch: String.fromCharCode(CP_EYE), color: PAL_HEX[C_EYE] };

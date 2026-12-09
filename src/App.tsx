@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { api, useNodes } from "@/lib/api"
 import type { KMe, KPublic } from "@/lib/komari"
 import { measureCharGrid } from "@/lib/charGrid"
+import { setGlobeTheme } from "@/lib/charGlobe"
 import { cachedConfig, DEFAULTS, loadConfig, VERSION, type Config } from "@/lib/config"
 import { DEMO, demoNodes } from "@/lib/demo"
 import { bytes, clock, speed } from "@/lib/format"
@@ -31,6 +32,7 @@ export default function App() {
   const nodes = DEMO ? demoNodes : live.nodes
   const error = DEMO ? null : live.error
   const [config, setConfig] = useState<Config>(() => cachedConfig() ?? DEFAULTS)
+  const [palette, setPalette] = useState<"dark" | "light">(config.color_mode)
   const [siteName, setSiteName] = useState("Komari Monitor")
   const [me, setMe] = useState<KMe | null>(null)
   const [route, setRoute] = useState<number | null>(readRoute)
@@ -38,7 +40,10 @@ export default function App() {
   const [selected, setSelected] = useState(0)
 
   useEffect(() => {
-    void loadConfig().then(setConfig)
+    void loadConfig().then((cfg) => {
+      setConfig(cfg)
+      setPalette(cfg.color_mode)
+    })
     if (!DEMO) {
       void api<KPublic["data"]>("/public").then((d) => { if (d?.sitename) setSiteName(d.sitename) }).catch(() => {})
       void api<KMe>("/me").then(setMe).catch(() => {})
@@ -51,6 +56,17 @@ export default function App() {
       removeEventListener("popstate", sync)
     }
   }, [])
+
+  // Publish the sheet on <html>: body draws its own background from the
+  // variables and sits outside the app element. The pond and the globe are
+  // canvas, so they cannot inherit a custom property — the pond engine watches
+  // these same attributes, and the globe's ink is swapped here.
+  useEffect(() => {
+    const root = document.documentElement
+    root.dataset.mode = palette
+    root.dataset.tone = config.light_tone
+    setGlobeTheme(root.dataset.mode !== "light" ? "dark" : root.dataset.tone === "paper" ? "paper" : "lavender")
+  }, [palette, config.light_tone])
 
   const list = useMemo(() => nodes ?? [], [nodes])
   const activeNode = route !== null ? list.find((n) => n.id === route) : undefined
@@ -65,6 +81,11 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
+      if (e.key === "p" || e.key === "P") {
+        e.preventDefault()
+        setPalette((v) => (v === "dark" ? "light" : "dark"))
+        return
+      }
       if (e.key === "Escape" && route !== null) {
         e.preventDefault()
         go(null)
@@ -125,7 +146,7 @@ export default function App() {
   const showGlobe = config.globe && !activeNode && clusters.length > 0
 
   return (
-    <div className="terminal-app" data-char-mode={config.char_mode ? "on" : "off"}>
+    <div className="terminal-app" data-char-mode={config.char_mode ? "on" : "off"} data-mode={palette} data-tone={config.light_tone}>
       <PondBackground show={config.pond} follow={config.koi_follow} charMode={config.char_mode} />
       {config.crt !== false && (
         <>
@@ -144,6 +165,9 @@ export default function App() {
             </div>
           </div>
           <div className="header-status">
+            <button type="button" className="palette-btn" onClick={() => setPalette((v) => (v === "dark" ? "light" : "dark"))}>
+              [p] {palette}
+            </button>
             <span className={error ? "tone-hot" : "tone-ok"}>{error ? "× link interrupted" : "● live"}</span>
             <span className="header-clock">{clock(now)}</span>
             {me?.logged_in && <a href="/admin" className="admin-link">[ admin ]</a>}

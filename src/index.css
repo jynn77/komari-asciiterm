@@ -514,3 +514,146 @@ a:hover { text-decoration: underline; }
   .footer-inner > .footer-credit { margin-left: 0; }
   .footer-message { order: 0; flex: 1; text-align: left; }
 }
+
+/* ── Light sheets ──────────────────────────────────────────────────────────
+   Same two papers as komari-btop: a lavender sheet and a warm one. The page
+   is not `--bg`: the pond floods the sheet with a blue veil, so a status bar
+   mixed from the paper would come out lighter than everything around it and
+   read as a white band. The footer mixes from the veiled sheet instead and
+   lets a little of the water through.
+
+   These rules live at the end on purpose: the full-character block republishes
+   --muted / --dim / --frame on .terminal-app, and a custom property declared
+   on an ancestor beats an inherited one. The app root carries data-mode and
+   data-tone as well as data-char-mode, so every light rule has to win there.
+   Every selector is guarded by [data-mode="light"] — `light_tone` keeps its
+   value while the palette is dark. */
+[data-mode="light"] {
+  color-scheme: light;
+
+  --bg: #ebe7ee;
+  --bg-panel: rgba(235, 231, 238, 0.72);
+  --bg-row: rgba(235, 231, 238, 0.55);
+  --bg-selected: rgba(111, 79, 142, 0.15);
+  --text: #2c2536;
+  --bright: #14101d;
+  --muted: #60566c;
+  --dim: #8b8098;
+  --line: #bfb4cc;
+  --green: #6f4f8e;
+
+  --bar-on: #338a5b;
+  --bar-cool: #43669f;
+  --bar-warn: #9d6d14;
+  --bar-hot: #b8362a;
+  --bar-track: #d5cbe0;
+  --orange: #9d6d14;
+  --red: #b8362a;
+  --blue: #43669f;
+  --pink: #a4567f;
+  --yellow: #9d6d14;
+
+  --footer-plate: rgba(168, 188, 204, 0.86);
+  --footer-edge: rgba(26, 52, 68, 0.26);
+  --footer-ink: #33404a;
+  --footer-key: #4a5964;
+}
+
+[data-mode="light"][data-tone="paper"] {
+  --bg: #f7f5f1;
+  --bg-panel: rgba(247, 245, 241, 0.72);
+  --bg-row: rgba(247, 245, 241, 0.55);
+  --bg-selected: rgba(15, 118, 110, 0.13);
+  --text: #2a2e31;
+  --bright: #101315;
+  --muted: #5a6368;
+  --dim: #878e94;
+  --line: #adc0be;
+  --green: #0f766e;
+
+  --bar-on: #2c8a57;
+  --bar-cool: #2f6cb4;
+  --bar-warn: #a4710f;
+  --bar-hot: #bf3a2b;
+  --bar-track: #ded8ca;
+  --orange: #a4710f;
+  --red: #bf3a2b;
+  --blue: #2f6cb4;
+  --pink: #a35b7a;
+  --yellow: #a4710f;
+
+  --footer-plate: rgba(179, 197, 203, 0.86);
+  --footer-edge: rgba(26, 52, 68, 0.24);
+  --footer-ink: #2f3b3d;
+  --footer-key: #47554f;
+}
+
+/* The full-character block republishes these three on the app root. Restate
+   them with a stronger selector so the paper's ink reaches the panels. */
+[data-mode="light"][data-char-mode="on"] {
+  --frame: #9c8bb0;
+  --muted: #60566c;
+  --dim: #8b8098;
+}
+[data-mode="light"][data-tone="paper"][data-char-mode="on"] {
+  --frame: #4a7478;
+  --muted: #5a6368;
+  --dim: #878e94;
+}
+
+/* Paper needs ink, not neon: the block title, the panel plates and the row
+   separators all had hard-coded night colours. */
+[data-mode="light"] .ascii-logo {
+  background-image: linear-gradient(90deg, #2c2536 0%, #443a52 28%, #5a4d6b 55%, #736386 78%, #8b7a9e 100%);
+  filter: none;
+}
+[data-mode="light"][data-tone="paper"] .ascii-logo {
+  background-image: linear-gradient(90deg, #2a2e31 0%, #3a4b4c 28%, #4a6a6c 55%, #5c8587 78%, #74a0a2 100%);
+}
+/* Card mode only. In full-character mode the panels are transparent so the
+   pond shows through, and a plate here would lay pale tiles over the water. */
+[data-mode="light"][data-char-mode="off"] .term-panel { box-shadow: 0 0 0 1px rgba(76, 58, 96, 0.08); }
+[data-mode="light"][data-char-mode="off"] .summary-grid > div { background: rgba(235, 231, 238, 0.92); }
+[data-mode="light"][data-tone="paper"][data-char-mode="off"] .summary-grid > div { background: rgba(247, 245, 241, 0.92); }
+[data-mode="light"] .node-row { border-bottom-color: rgba(156, 139, 176, 0.4); }
+[data-mode="light"] .node-row:hover { background: rgba(44, 37, 54, 0.045); }
+[data-mode="light"] ::selection { background: rgba(111, 79, 142, 0.2); color: var(--bright); }
+[data-mode="light"][data-tone="paper"] ::selection { background: rgba(15, 118, 110, 0.18); }
+
+/* The pond is pale ink on paper, not a wash. Scanlines on a sheet turn it
+   into grey fog, and the black vignette has to become a soft sheet shadow. */
+[data-mode="light"] .pond-canvas { opacity: 0.9; }
+[data-mode="light"] .crt-scanlines { display: none; }
+[data-mode="light"] .crt-vignette {
+  background: radial-gradient(140% 140% at 50% 50%, rgba(0,0,0,0) 66%, rgba(76,58,96,0.12) 100%);
+}
+[data-mode="light"][data-tone="paper"] .crt-vignette {
+  background: radial-gradient(140% 140% at 50% 50%, rgba(0,0,0,0) 66%, rgba(38,58,52,0.10) 100%);
+}
+
+/* Character mode: the green hover/selected washes have to become sheet ink. */
+[data-mode="light"][data-char-mode="on"] .node-row.is-selected { background-color: rgba(111, 79, 142, 0.13); }
+[data-mode="light"][data-char-mode="on"] .node-row:hover { background-color: rgba(44, 37, 54, 0.045); }
+[data-mode="light"][data-tone="paper"][data-char-mode="on"] .node-row.is-selected { background-color: rgba(15, 118, 110, 0.12); }
+
+/* A shelf of the same water, not a strip of paper: the footer's plate, edge
+   and ink all have to follow the veiled sheet. */
+[data-mode="light"] .terminal-footer {
+  background: var(--footer-plate);
+  border-top: 1px solid var(--footer-edge);
+}
+[data-mode="light"] .footer-inner { color: var(--footer-ink); }
+[data-mode="light"] .footer-keys,
+[data-mode="light"] .footer-credit { color: var(--footer-key); }
+
+.palette-btn {
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
+  white-space: nowrap;
+}
+.palette-btn:hover { color: var(--green); }

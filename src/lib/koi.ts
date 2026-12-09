@@ -24,13 +24,30 @@ export function startKoi(canvas: HTMLCanvasElement, options: KoiOptions = {}): (
   let stopped = false
   let handle: PondHandle | null = null
   let mask: CharMask | null = null
+  const cleanups: (() => void)[] = []
   const { followMouse = false, charMode = false } = options
 
   void loadEngine().then((mod) => {
     if (stopped) return
-    mod.setKoiTheme(true)
-    mod.setWaterTheme(true)
-    mod.setWaterGlyphs()
+    // The palette follows the document, it is not hardcoded. The glyph tables
+    // are snapshots of the palette, so they have to be rebuilt on every swap,
+    // not just once: a theme change that only re-read the colours leaves grey
+    // characters on white. Same three sheets as komari-btop.
+    const readMode = (): "dark" | "lavender" | "paper" => {
+      const root = document.documentElement
+      if (root.dataset.mode !== "light") return "dark"
+      return root.dataset.tone === "paper" ? "paper" : "lavender"
+    }
+    const applyTheme = () => {
+      const mode = readMode()
+      mod.setKoiTheme(mode)
+      mod.setWaterTheme(mode)
+      mod.setWaterGlyphs()
+    }
+    applyTheme()
+    const themeWatch = new MutationObserver(applyTheme)
+    themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode", "data-tone"] })
+    cleanups.push(() => themeWatch.disconnect())
 
     if (charMode) {
       const root = document.querySelector<HTMLElement>(".terminal-shell")
@@ -58,6 +75,7 @@ export function startKoi(canvas: HTMLCanvasElement, options: KoiOptions = {}): (
   })
   return () => {
     stopped = true
+    for (const fn of cleanups) fn()
     handle?.destroy()
     handle = null
     mask?.destroy()

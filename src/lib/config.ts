@@ -8,6 +8,8 @@ export const VERSION = (manifest as { version?: string }).version ?? "0.0.0"
 
 export type Config = {
   site_title: string
+  color_mode: "dark" | "light"
+  light_tone: "lavender" | "paper"
   show_summary: boolean
   footer: string
   show_price: boolean

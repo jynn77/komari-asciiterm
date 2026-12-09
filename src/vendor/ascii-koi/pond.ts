@@ -4,38 +4,58 @@
 // water surface: amplitude bucket -> glyph codepoint; color by intensity AND sign
 // (crest = bright cyan, trough = deep blue) for clear wave color contrast.
 export const WATER_CP = [0x20, 0xb7 /*·*/, 0x2d9 /*˙*/, 0x7e /*~*/, 0x2248 /*≈*/];
-// [patch] Two palettes so the scene follows the host theme. Dark keeps the
-// original ink-green pond; light is a warm-paper ink wash to match the page.
+// [patch] Three palettes so the scene follows the host theme. The two paper
+// sheets keep the *night* water hue rather than inventing a violet one: the
+// ripple the pointer draws is the same blue in both themes, only the ramp
+// direction flips. On ink a crest is the bright thing and a trough is dark;
+// on paper a crest has to be the ink and the trough the wash, otherwise the
+// peak of the splash is the one part that disappears into the sheet. Hue is
+// held, lightness is mirrored. Same rule as komari-btop.
+export type WaterMode = "dark" | "lavender" | "paper";
 const CREST_DARK = ["#0e2329", "#2f6b7a", "#52a0b6", "#86d6ec", "#cdf2ff"];
 const TROUGH_DARK = ["#0e2329", "#1d3c55", "#274f72", "#2c5f8c", "#356fa6"];
 const BG_DARK = "#030c0d";
-// [patch] Bucket 1 was only ~10/255 from the paper floor, so faint ripples were
-// invisible in light mode. Deepen the low buckets for legible `·˙~≈` on paper.
-const CREST_LIGHT = ["#e5e0d5", "#c4bbaa", "#a39983", "#80745f", "#5f5544"];
-const TROUGH_LIGHT = ["#e5e0d5", "#cbc2b2", "#aca18c", "#877b66", "#665b48"];
-const BG_LIGHT = "#e5e0d5";
-// Ambient surface glyphs — xiao.sh's calm-water tone field uses `x + ; :`, not
-// the ripple glyphs. Both arrays are indexed by tone band (0 = strongest), and
-// in the source site band 0 is `x`. The ramp is neutral grey, *not* ink-green:
-// xiao.sh's own table is `["#181818","#242424","#343434","#4c4c4c"]` registered
-// darkest-last, so `x` carries #4c4c4c and `:` the faint #181818. Tinting it
-// green (or flipping the order so `;` is brightest) is what made this theme's
-// water read as teal lawn instead of the source site's quiet grey water.
+const CREST_LAVENDER = ["#c2d6e0", "#6fb2c9", "#3d92b2", "#1f7396", "#12587a"];
+const TROUGH_LAVENDER = ["#c2d6e0", "#93b8c9", "#6d99b0", "#4e7d96", "#35637e"];
+const BG_LAVENDER = "#ebe7ee";
+const CREST_PAPER = ["#cdd9df", "#77b5c9", "#4593ae", "#23748f", "#145a76"];
+const TROUGH_PAPER = ["#cdd9df", "#9abcca", "#74a0b2", "#55809a", "#3b6681"];
+const BG_PAPER = "#f7f5f1";
 export const AMBIENT_CP = [0x78 /* x */, 0x2b /* + */, 0x3b /* ; */, 0x3a /* : */];
 const AMBIENT_DARK = ["#4c4c4c", "#343434", "#242424", "#181818"];
-// On paper the same rule reads inverted: band 0 has to be the most present, so
-// the ramp runs dark → faint instead of faint → bright.
-const AMBIENT_LIGHT = ["#5e6b5d", "#7c8a7a", "#99a695", "#b7bdb1"];
+// On a light sheet the calm field is barely a texture: a dense field of
+// visible `x` out-shouts the metrics, so these sit only a step or two off the
+// paper. It carries the water's tint — a grey ramp on a blue pond reads as dust.
+const AMBIENT_LAVENDER = ["#a6c0ce", "#b6cad5", "#c5d5dd", "#d3dfe5"];
+const AMBIENT_PAPER = ["#c9d5d6", "#d4dee0", "#e0e7e9", "#ecf0f1"];
 // ESM live bindings: importers read the current palette on each frame.
 export let WATER_CREST_HEX = CREST_DARK;
 export let WATER_TROUGH_HEX = TROUGH_DARK;
 export let POND_BG_HEX = BG_DARK;
 export let AMBIENT_HEX = AMBIENT_DARK;
-export function setWaterTheme(dark: boolean): void {
-  WATER_CREST_HEX = dark ? CREST_DARK : CREST_LIGHT;
-  WATER_TROUGH_HEX = dark ? TROUGH_DARK : TROUGH_LIGHT;
-  POND_BG_HEX = dark ? BG_DARK : BG_LIGHT;
-  AMBIENT_HEX = dark ? AMBIENT_DARK : AMBIENT_LIGHT;
+// [patch] How solid the koi are drawn. On ink they are the only bright thing on
+// the plane, so they stay at 1; on paper a full-strength body is a slab lying
+// across the metrics, so they read through the water instead.
+export let SCENE_ALPHA = 1;
+// [patch] The body of the water. On ink the floor *is* the water, so there is
+// nothing to paint; on paper the sheet is the paper, which left a white koi
+// with nothing to sit on. A translucent wash gives the pond its own colour.
+export let WATER_VEIL: string | null = null;
+const VEIL_LAVENDER = "rgba(58, 124, 150, 0.28)";
+const VEIL_PAPER = "rgba(58, 124, 150, 0.27)";
+// [patch] White koi on a pale sheet need an edge the sheet cannot give them: a
+// soft dark shadow under the glyph turns `#` into a fish instead of a hole.
+export let SCENE_SHADOW: string | null = null;
+
+export function setWaterTheme(mode: WaterMode): void {
+  const dark = mode === "dark";
+  WATER_CREST_HEX = dark ? CREST_DARK : mode === "paper" ? CREST_PAPER : CREST_LAVENDER;
+  WATER_TROUGH_HEX = dark ? TROUGH_DARK : mode === "paper" ? TROUGH_PAPER : TROUGH_LAVENDER;
+  POND_BG_HEX = dark ? BG_DARK : mode === "paper" ? BG_PAPER : BG_LAVENDER;
+  AMBIENT_HEX = dark ? AMBIENT_DARK : mode === "paper" ? AMBIENT_PAPER : AMBIENT_LAVENDER;
+  WATER_VEIL = dark ? null : mode === "paper" ? VEIL_PAPER : VEIL_LAVENDER;
+  SCENE_SHADOW = dark ? null : "rgba(26, 52, 68, 0.42)";
+  SCENE_ALPHA = dark ? 1 : 0.92;
 }
 
 // cursor splash tuning: a pointer move and a pointer press

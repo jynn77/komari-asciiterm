@@ -2,7 +2,7 @@
   "name": "komari-asciiterm",
   "short": "asciiterm",
   "description": "全字符终端风格 Komari 主题：等宽框线面板、字符量表、三网延迟字符网格、可旋转节点地球与灵鲤水面，并支持内容与字符共融的全字符模式。 / Terminal-style Komari theme built from monospace characters, with a rotatable node globe and a living koi pond.",
-  "version": "1.6.8",
+  "version": "1.6.9",
   "author": "jynn77",
   "url": "https://github.com/jynn77/komari-asciiterm",
   "preview": "preview.png",
@@ -15,6 +15,16 @@
         "key": "site_title", "type": "string", "default": "komari-asciiterm · TERMINAL",
         "name": { "zh-CN": "终端标题", "en": "Terminal title" },
         "help": "显示在顶部块字标题下方，留空则使用站点名称"
+      },
+      {
+        "key": "color_mode", "type": "select", "default": "dark", "options": "dark,light",
+        "name": { "zh-CN": "终端配色", "en": "Terminal palette" },
+        "help": "dark=深黑底霓虹绿；light=纸张配色（淡灰紫纸或暖白纸，见下一项）。按 p 或点击顶栏配色按钮也能临时切换"
+      },
+      {
+        "key": "light_tone", "type": "select", "default": "lavender", "options": "lavender,paper",
+        "name": { "zh-CN": "浅色底纹", "en": "Light sheet" },
+        "help": "选择 light 配色用的纸面：lavender=淡灰紫纸（默认），paper=暖白纸配墨青框线。仅在「终端配色」为 light 时生效"
       },
       {
         "key": "show_summary", "type": "switch", "default": true,

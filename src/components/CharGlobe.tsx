@@ -3,6 +3,7 @@ import { charMetrics } from "@/lib/charGrid"
 import {
   createGlobeGrid,
   GLOBE_GLYPHS,
+  GLOBE_INK,
   LAYER_NODE_OFF,
   paintGlobe,
   viewportStatus,
@@ -28,8 +29,6 @@ const SUB_FONT = 5
 const NODE_FONT = 9
 /** Callout labels sit outside the sphere at page-caption size. */
 const LABEL_FONT = 10
-const LABEL_ON = "rgba(214,238,226,0.94)"
-const LABEL_OFF = "rgba(128,146,138,0.78)"
 /** Longitude drift per second while idle. */
 const SPIN_DEG_PER_SEC = 1.15
 /** Redraw ceiling: the sphere turns ~1°/s, so 15 fps already reads as smooth. */
@@ -189,14 +188,14 @@ export function CharGlobe({
         for (let i = 0; i < grid.labelCount; i += 1) {
           const label = grid.labels[i]
           ctx.textAlign = label.anchor
-          ctx.fillStyle = label.online ? LABEL_ON : LABEL_OFF
+          ctx.fillStyle = label.online ? GLOBE_INK.labelOn : GLOBE_INK.labelOff
           ctx.fillText(label.text, label.x, label.y)
         }
         ctx.textAlign = "center"
       }
 
       // Status line, back on the page's own 11px caption size.
-      ctx.fillStyle = "rgba(122,140,132,0.8)"
+      ctx.fillStyle = GLOBE_INK.status
       ctx.font = `11px ${FONT_STACK}`
       ctx.fillText(viewportStatus(lon, lat), width / 2, height - lh * 0.5)
     }
