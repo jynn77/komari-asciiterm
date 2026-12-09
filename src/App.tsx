@@ -35,20 +35,23 @@ export default function App() {
   const [systemDark, setSystemDark] = useState(() =>
     typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches,
   )
-  // `p` / the header button override the configured palette for this session.
-  const [override, setOverride] = useState<"dark" | "light" | null>(null)
+  // `p` / the header button cycle through the three modes for this session.
+  const [override, setOverride] = useState<"dark" | "light" | "auto" | null>(null)
   const [narrow, setNarrow] = useState(() =>
     typeof matchMedia === "function" && matchMedia("(max-width: 768px)").matches,
   )
   // Only a concrete dark/light is ever published on <html>: `auto` is resolved
   // here against the OS preference, so the CSS, pond engine and globe never
-  // need to know a third mode exists.
-  const palette: "dark" | "light" = override
-    ?? (config.color_mode === "auto" ? (systemDark ? "dark" : "light") : config.color_mode)
-  const modeLabel = override ? palette : config.color_mode === "auto" ? "auto" : palette
+  // need to know a third mode exists. An `auto` override re-attaches the page
+  // to the system theme without a reload.
+  const mode: "dark" | "light" | "auto" = override ?? config.color_mode
+  const palette: "dark" | "light" = mode === "auto" ? (systemDark ? "dark" : "light") : mode
   const togglePalette = useCallback(() => {
-    setOverride((cur) => ((cur ?? palette) === "dark" ? "light" : "dark"))
-  }, [palette])
+    setOverride((cur) => {
+      const m = cur ?? config.color_mode
+      return m === "dark" ? "light" : m === "light" ? "auto" : "dark"
+    })
+  }, [config.color_mode])
   const [siteName, setSiteName] = useState("Komari Monitor")
   const [me, setMe] = useState<KMe | null>(null)
   const [route, setRoute] = useState<number | null>(readRoute)
@@ -204,7 +207,7 @@ export default function App() {
           </div>
           <div className="header-status">
             <button type="button" className="palette-btn" onClick={togglePalette}>
-              [p] {modeLabel}
+              [p] {mode}
             </button>
             <span className={error ? "tone-hot" : "tone-ok"}>{error ? "× link interrupted" : "● live"}</span>
             <span className="header-clock">{clock(now)}</span>

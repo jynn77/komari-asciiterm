@@ -26,8 +26,17 @@ const AMBIENT_DARK = ["#4c4c4c", "#343434", "#242424", "#181818"];
 // On a light sheet the calm field is barely a texture: a dense field of
 // visible `x` out-shouts the metrics, so these sit only a step or two off the
 // paper. It carries the water's tint — a grey ramp on a blue pond reads as dust.
-const AMBIENT_LAVENDER = ["#a6c0ce", "#b6cad5", "#c5d5dd", "#d3dfe5"];
-const AMBIENT_PAPER = ["#c9d5d6", "#d4dee0", "#e0e7e9", "#ecf0f1"];
+// The faintest band (`:`) is fully transparent: the glyph writes no pixel at
+// all, so it melts into the veiled sheet exactly. Matching a computed hex to
+// the browser's alpha compositing is off by 1/255 on some sheets; transparency
+// cannot drift when the paper or veil alpha changes.
+// Both paper sheets use a dark-to-near-floor ramp measured against the sheet
+// *after* the veil (lavender #b9c9d5, paper #c4d4d9). Paper used to sit above
+// its floor, which turned the calm field into a sheet of white specks once `:`
+// disappeared; every band is now at or below the floor, so the water reads as
+// clear ink rather than froth.
+const AMBIENT_LAVENDER = ["#a6c0ce", "#b6cad5", "#c5d5dd", "transparent"];
+const AMBIENT_PAPER = ["#b1cbd2", "#bccdd3", "#c1d2d7", "transparent"];
 // ESM live bindings: importers read the current palette on each frame.
 export let WATER_CREST_HEX = CREST_DARK;
 export let WATER_TROUGH_HEX = TROUGH_DARK;
