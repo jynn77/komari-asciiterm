@@ -2,7 +2,7 @@
   "name": "komari-asciiterm",
   "short": "asciiterm",
   "description": "全字符终端风格 Komari 主题：等宽框线面板、字符量表、三网延迟字符网格、可旋转节点地球与灵鲤水面，并支持内容与字符共融的全字符模式。 / Terminal-style Komari theme built from monospace characters, with a rotatable node globe and a living koi pond.",
-  "version": "1.6.9",
+  "version": "1.7.0",
   "author": "jynn77",
   "url": "https://github.com/jynn77/komari-asciiterm",
   "preview": "preview.png",
@@ -17,14 +17,14 @@
         "help": "显示在顶部块字标题下方，留空则使用站点名称"
       },
       {
-        "key": "color_mode", "type": "select", "default": "dark", "options": "dark,light",
+        "key": "color_mode", "type": "select", "default": "dark", "options": "dark,light,auto",
         "name": { "zh-CN": "终端配色", "en": "Terminal palette" },
-        "help": "dark=深黑底霓虹绿；light=纸张配色（淡灰紫纸或暖白纸，见下一项）。按 p 或点击顶栏配色按钮也能临时切换"
+        "help": "dark=深黑底霓虹绿；light=纸张配色（淡灰紫纸或暖白纸，见下一项）；auto=跟随系统深色/浅色偏好，切换系统主题时页面会实时换色。按 p 或点击顶栏配色按钮也能临时切换（本次会话有效）"
       },
       {
         "key": "light_tone", "type": "select", "default": "lavender", "options": "lavender,paper",
         "name": { "zh-CN": "浅色底纹", "en": "Light sheet" },
-        "help": "选择 light 配色用的纸面：lavender=淡灰紫纸（默认），paper=暖白纸配墨青框线。仅在「终端配色」为 light 时生效"
+        "help": "选择浅色配色用的纸面：lavender=淡灰紫纸（默认），paper=暖白纸配墨青框线。仅在「终端配色」为 light，或 auto 且系统为浅色时生效"
       },
       {
         "key": "show_summary", "type": "switch", "default": true,
@@ -63,6 +63,11 @@
         "key": "pond", "type": "switch", "default": true,
         "name": { "zh-CN": "显示灵鲤水面", "en": "Show koi pond" },
         "help": "xiao.sh 同款字符水面与锦鲤背景，关闭后为纯终端黑底"
+      },
+      {
+        "key": "mobile_bg", "type": "select", "default": "no_koi", "options": "full,no_koi,none",
+        "name": { "zh-CN": "窄屏背景", "en": "Narrow-screen background" },
+        "help": "手机或窄屏（≤768px）时背景如何显示：full=全局，水面与鱼都显示；no_koi=只留水面、不显示鱼（默认）；none=水面和鱼都不显示。宽屏不受影响"
       },
       {
         "key": "globe", "type": "switch", "default": true,

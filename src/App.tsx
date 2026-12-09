@@ -32,7 +32,23 @@ export default function App() {
   const nodes = DEMO ? demoNodes : live.nodes
   const error = DEMO ? null : live.error
   const [config, setConfig] = useState<Config>(() => cachedConfig() ?? DEFAULTS)
-  const [palette, setPalette] = useState<"dark" | "light">(config.color_mode)
+  const [systemDark, setSystemDark] = useState(() =>
+    typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches,
+  )
+  // `p` / the header button override the configured palette for this session.
+  const [override, setOverride] = useState<"dark" | "light" | null>(null)
+  const [narrow, setNarrow] = useState(() =>
+    typeof matchMedia === "function" && matchMedia("(max-width: 768px)").matches,
+  )
+  // Only a concrete dark/light is ever published on <html>: `auto` is resolved
+  // here against the OS preference, so the CSS, pond engine and globe never
+  // need to know a third mode exists.
+  const palette: "dark" | "light" = override
+    ?? (config.color_mode === "auto" ? (systemDark ? "dark" : "light") : config.color_mode)
+  const modeLabel = override ? palette : config.color_mode === "auto" ? "auto" : palette
+  const togglePalette = useCallback(() => {
+    setOverride((cur) => ((cur ?? palette) === "dark" ? "light" : "dark"))
+  }, [palette])
   const [siteName, setSiteName] = useState("Komari Monitor")
   const [me, setMe] = useState<KMe | null>(null)
   const [route, setRoute] = useState<number | null>(readRoute)
@@ -42,7 +58,7 @@ export default function App() {
   useEffect(() => {
     void loadConfig().then((cfg) => {
       setConfig(cfg)
-      setPalette(cfg.color_mode)
+      setOverride(null)
     })
     if (!DEMO) {
       void api<KPublic["data"]>("/public").then((d) => { if (d?.sitename) setSiteName(d.sitename) }).catch(() => {})
@@ -54,6 +70,24 @@ export default function App() {
     return () => {
       clearInterval(timer)
       removeEventListener("popstate", sync)
+    }
+  }, [])
+
+  // `auto` tracks the OS preference live, and the narrow-screen background rule
+  // tracks the viewport live: switching the system theme, or rotating a phone,
+  // re-sheets / re-scenes the page without a reload. A manual override (`p` /
+  // header button) wins until the page is reloaded.
+  useEffect(() => {
+    if (typeof matchMedia !== "function") return
+    const dark = matchMedia("(prefers-color-scheme: dark)")
+    const width = matchMedia("(max-width: 768px)")
+    const onDark = (e: MediaQueryListEvent) => setSystemDark(e.matches)
+    const onWidth = (e: MediaQueryListEvent) => setNarrow(e.matches)
+    dark.addEventListener("change", onDark)
+    width.addEventListener("change", onWidth)
+    return () => {
+      dark.removeEventListener("change", onDark)
+      width.removeEventListener("change", onWidth)
     }
   }, [])
 
@@ -83,7 +117,7 @@ export default function App() {
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
       if (e.key === "p" || e.key === "P") {
         e.preventDefault()
-        setPalette((v) => (v === "dark" ? "light" : "dark"))
+        togglePalette()
         return
       }
       if (e.key === "Escape" && route !== null) {
@@ -106,7 +140,7 @@ export default function App() {
     }
     addEventListener("keydown", onKey)
     return () => removeEventListener("keydown", onKey)
-  }, [route, list, selected, go])
+  }, [route, list, selected, go, togglePalette])
 
   useEffect(() => {
     document.title = activeNode ? `${activeNode.name} · ${siteName}` : `${config.site_title || siteName} · komari-asciiterm`
@@ -144,10 +178,14 @@ export default function App() {
   }, [list])
 
   const showGlobe = config.globe && !activeNode && clusters.length > 0
+  // Narrow screens: `none` puts the pond away entirely, `no_koi` keeps the
+  // water but leaves the fish out. Desktops always see the full scene.
+  const hideKoi = narrow && config.mobile_bg !== "full"
+  const pondShow = config.pond && !(narrow && config.mobile_bg === "none")
 
   return (
     <div className="terminal-app" data-char-mode={config.char_mode ? "on" : "off"} data-mode={palette} data-tone={config.light_tone}>
-      <PondBackground show={config.pond} follow={config.koi_follow} charMode={config.char_mode} />
+      <PondBackground show={pondShow} follow={config.koi_follow} charMode={config.char_mode} hideKoi={hideKoi} />
       {config.crt !== false && (
         <>
           <div className="crt-scanlines" aria-hidden />
@@ -165,8 +203,8 @@ export default function App() {
             </div>
           </div>
           <div className="header-status">
-            <button type="button" className="palette-btn" onClick={() => setPalette((v) => (v === "dark" ? "light" : "dark"))}>
-              [p] {palette}
+            <button type="button" className="palette-btn" onClick={togglePalette}>
+              [p] {modeLabel}
             </button>
             <span className={error ? "tone-hot" : "tone-ok"}>{error ? "× link interrupted" : "● live"}</span>
             <span className="header-clock">{clock(now)}</span>

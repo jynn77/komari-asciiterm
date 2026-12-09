@@ -18,6 +18,8 @@ export type KoiOptions = {
   followMouse?: boolean
   /** Full-character mode: content and water share one character grid. */
   charMode?: boolean
+  /** Narrow-screen `no_koi`: draw the water field but no swimmers. */
+  hideKoi?: boolean
 }
 
 export function startKoi(canvas: HTMLCanvasElement, options: KoiOptions = {}): () => void {
@@ -25,7 +27,7 @@ export function startKoi(canvas: HTMLCanvasElement, options: KoiOptions = {}): (
   let handle: PondHandle | null = null
   let mask: CharMask | null = null
   const cleanups: (() => void)[] = []
-  const { followMouse = false, charMode = false } = options
+  const { followMouse = false, charMode = false, hideKoi = false } = options
 
   void loadEngine().then((mod) => {
     if (stopped) return
@@ -57,7 +59,11 @@ export function startKoi(canvas: HTMLCanvasElement, options: KoiOptions = {}): (
     handle = mod.mountPond(canvas, {
       // In full-character mode the koi are one more layer of text, so keep them
       // smaller — at full size the bright `#` blocks out-shout the content.
-      scene: (cols, rows) => new mod.KoiSim(cols, rows, cols < 64 ? 0.5 : charMode ? 0.72 : 1),
+      // A plain Pond has no `cell()` layer, so the renderer paints only the
+      // surface glyphs: narrow-screen `no_koi` keeps the water, drops the fish.
+      scene: hideKoi
+        ? (cols, rows) => new mod.Pond(cols, rows)
+        : (cols, rows) => new mod.KoiSim(cols, rows, cols < 64 ? 0.5 : charMode ? 0.72 : 1),
       className: "koi",
       fps: 30,
       maxDpr: 1.5,
