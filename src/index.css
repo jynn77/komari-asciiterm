@@ -66,8 +66,8 @@ a:hover { text-decoration: underline; }
 /* Full-character mode raises the pond — see the rule next to the char-mode
    block below. */
 .crt-scanlines, .crt-vignette { position: fixed; inset: 0; pointer-events: none; }
-.crt-scanlines { z-index: 20; background: repeating-linear-gradient(0deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 1px, rgba(0,0,0,0.10) 2px); }
-.crt-vignette { z-index: 19; background: radial-gradient(140% 140% at 50% 50%, rgba(0,0,0,0) 75%, rgba(0,0,0,0.18) 100%), rgba(67,240,138,0.02); }
+.crt-scanlines { z-index: 20; background: repeating-linear-gradient(0deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 1px, rgba(0,0,0,0.32) 2px); }
+.crt-vignette { z-index: 19; background: radial-gradient(140% 140% at 50% 50%, rgba(0,0,0,0) 65%, rgba(0,0,0,0.45) 100%), rgba(67,240,138,0.04); }
 
 .terminal-shell { position: relative; z-index: 2; width: min(1480px, 100%); margin: 0 auto; padding: 22px 26px 14px; flex: 1; display: flex; flex-direction: column; }
 .terminal-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 18px; }
@@ -191,12 +191,16 @@ a:hover { text-decoration: underline; }
    Empty cells keep the same glyph in near-water ink, so the track holds its
    width (and the number beside it never moves) without a hatched `░` texture. */
 .ascii-bar { white-space: pre; letter-spacing: -0.04em; display: inline-block; vertical-align: middle; }
-.bar-fill { color: inherit; }
+/* Some monospace faces draw `▆` a little short of the cell, leaving a vertical
+   seam between glyphs. Grow each glyph one pixel to the right in its own ink:
+   the band reads continuous, the width (and the number beside it) is unchanged,
+   and the untouched upper quarter still lets the water through. */
+.bar-fill { color: inherit; text-shadow: 1px 0 0 currentColor; }
 .ascii-bar.tone-ok .bar-fill { color: var(--bar-on); }
 .ascii-bar.tone-cool .bar-fill { color: var(--bar-cool); }
 .ascii-bar.tone-warn .bar-fill { color: var(--bar-warn); }
 .ascii-bar.tone-hot .bar-fill { color: var(--bar-hot); }
-.bar-empty { color: var(--bar-track) !important; }
+.bar-empty { color: var(--bar-track) !important; text-shadow: 1px 0 0 currentColor; }
 .tone-ok { color: var(--green) !important; }
 .tone-warn { color: var(--orange) !important; }
 .tone-hot { color: var(--red) !important; }
@@ -307,7 +311,7 @@ a:hover { text-decoration: underline; }
   .node-table { min-width: 0; }
   .node-row { grid-template-columns: 24px minmax(120px, 1.6fr) minmax(104px, 1fr) minmax(104px, 1fr); gap: 6px; padding-inline: 4px; }
   .col-disk, .col-net, .col-up { display: none; }
-  .node-meter .ascii-bar { font-size: 11px; }
+  .node-meter .ascii-bar { font-size: inherit; }
   .meter-value { width: 30px; font-size: 11px; }
   .node-name { font-size: 12px; }
   .table-legend { flex-wrap: wrap; gap: 6px 14px; }
@@ -330,7 +334,7 @@ a:hover { text-decoration: underline; }
   /* Phone: keep only index, name and CPU. */
   .node-row { grid-template-columns: 20px minmax(90px, 1fr) minmax(92px, 1fr); gap: 5px; }
   .col-reg, .col-mem { display: none; }
-  .node-meter .ascii-bar { font-size: 10px; }
+  .node-meter .ascii-bar { font-size: inherit; }
   .meter-value { width: 28px; }
 }
 
@@ -632,18 +636,21 @@ a:hover { text-decoration: underline; }
    sheet into grey fog, so on light modes they become a very faint tint of the
    sheet's own ink — enough CRT texture to read, too soft to muddy the paper. */
 [data-mode="light"] .pond-canvas { opacity: 1; }
+/* Same xiao.sh CRT recipe as dark: a 0.32 scanline on every row, drawn above
+   the text layer (z-index 20) so glyphs are striped too. Dark ink on paper
+   would turn the sheet grey, so use each sheet's own ink at the same strength. */
 [data-mode="light"] .crt-scanlines {
   z-index: 20;
-  background: repeating-linear-gradient(0deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 1px, rgba(76,58,96,0.07) 2px);
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 1px, rgba(76,58,96,0.26) 2px);
 }
 [data-mode="light"][data-tone="paper"] .crt-scanlines {
-  background: repeating-linear-gradient(0deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 1px, rgba(38,58,52,0.065) 2px);
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 1px, rgba(38,58,52,0.24) 2px);
 }
 [data-mode="light"] .crt-vignette {
-  background: radial-gradient(140% 140% at 50% 50%, rgba(0,0,0,0) 78%, rgba(76,58,96,0.06) 100%);
+  background: radial-gradient(140% 140% at 50% 50%, rgba(0,0,0,0) 65%, rgba(76,58,96,0.22) 100%);
 }
 [data-mode="light"][data-tone="paper"] .crt-vignette {
-  background: radial-gradient(140% 140% at 50% 50%, rgba(0,0,0,0) 78%, rgba(38,58,52,0.05) 100%);
+  background: radial-gradient(140% 140% at 50% 50%, rgba(0,0,0,0) 65%, rgba(38,58,52,0.20) 100%);
 }
 
 /* Character mode: the green hover/selected washes have to become sheet ink. */
