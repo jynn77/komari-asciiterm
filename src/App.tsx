@@ -188,7 +188,7 @@ export default function App() {
 
   return (
     <div className="terminal-app" data-char-mode={config.char_mode ? "on" : "off"} data-mode={palette} data-tone={config.light_tone}>
-      <PondBackground show={pondShow} follow={config.koi_follow} charMode={config.char_mode} hideKoi={hideKoi} />
+      <PondBackground show={pondShow} follow={config.koi_follow} charMode={config.char_mode} hideKoi={hideKoi} waterGlyphs={config.water_glyphs} textGap={config.text_gap} showLily={config.show_lily} koiSize={config.koi_size} />
       {config.crt !== false && (
         <>
           <div className="crt-scanlines" aria-hidden />

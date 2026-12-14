@@ -9,14 +9,16 @@
  */
 import { type CharMetrics } from "./charGrid"
 
-/** 0 = open water, 1 = text (clear), 2 = halo (dim / data-tinted), 3 = pane (water window). */
+/** 0 = open water, 1 = text (clear), 2 = halo (dim / data-tinted), 3 = pane (water window), 4 = gap (clear margin beside text). */
 export const CELL_WATER = 0
 export const CELL_TEXT = 1
 export const CELL_HALO = 2
 export const CELL_PANE = 3
+export const CELL_GAP = 4
 
 const GAP_FILL = 2 // bridge runs of blank cells shorter than this between words
 const HALO_SPAN = 1 // dim water characters this many cells either side of a word
+const TEXT_GAP_SPAN = 1 // fully-clear cells immediately beside a word, before the halo
 
 /** Tone carried by halo cells near a node row: 0 neutral, 1 ok, 2 warn, 3 hot, 4 offline. */
 export type CharTone = 0 | 1 | 2 | 3 | 4
@@ -33,15 +35,17 @@ export class CharMask {
   private metrics: CharMetrics
   private root: HTMLElement
   private canvas: HTMLCanvasElement
+  private textGap: boolean
   private observer: MutationObserver | null = null
   private resizeObserver: ResizeObserver | null = null
   private raf = 0
   private lastBuild = 0
 
-  constructor(root: HTMLElement, canvas: HTMLCanvasElement, metrics: CharMetrics) {
+  constructor(root: HTMLElement, canvas: HTMLCanvasElement, metrics: CharMetrics, textGap = true) {
     this.root = root
     this.canvas = canvas
     this.metrics = metrics
+    this.textGap = textGap
     this.observer = new MutationObserver(() => this.invalidate())
     this.observer.observe(root, { subtree: true, childList: true, characterData: true, attributes: true })
     this.resizeObserver = new ResizeObserver(() => this.invalidate())
@@ -220,27 +224,49 @@ export class CharMask {
       if (r.width <= 0.5 || r.height <= 0.5) continue
       const x0 = clamp(Math.round((r.left - base.left) / cw), 0, cols - 1)
       const x1 = clamp(Math.round((r.right - base.left) / cw) - 1, 0, cols - 1)
-      const y0 = clamp(Math.floor((r.top - base.top + lh * 0.25) / lh), 0, rows - 1)
-      const y1 = clamp(Math.floor((r.bottom - base.top - lh * 0.25) / lh), 0, rows - 1)
+      let y0: number
+      let y1: number
+      if (el.dataset.waterPane === "line") {
+        // A panel rule is exactly one row tall; pin it to the row its centre
+        // falls on so the pane can't spill into the body row below it.
+        const row = clamp(Math.floor((r.top + r.height / 2 - base.top) / lh), 0, rows - 1)
+        y0 = row
+        y1 = row
+      } else {
+        y0 = clamp(Math.floor((r.top - base.top + lh * 0.25) / lh), 0, rows - 1)
+        y1 = clamp(Math.floor((r.bottom - base.top - lh * 0.25) / lh), 0, rows - 1)
+      }
       if (x1 < x0) continue
       for (let y = y0; y <= y1; y += 1) {
         for (let x = x0; x <= x1; x += 1) mask[y * cols + x] = CELL_PANE
       }
     }
 
-    // 5. Dilate: fill short gaps between words on the same line, and add a
-    //    2-cell halo on either side. Halo cells inherit the row's data tone so
-    //    node load can tint the water next to the row.
+    // 5. Dilate: fill short gaps between words on the same line, and mark the
+    //    cells either side. With textGap on, the whole band beside a word is a
+    //    fully-clear gap — no water glyph AND no halo — so the node row's data
+    //    tone cannot tint characters next to the text. With it off, the halo
+    //    hugs the word and picks up the tone as before.
+    const span = this.textGap ? TEXT_GAP_SPAN + HALO_SPAN : HALO_SPAN
     for (let y = 0; y < rows; y += 1) {
       const off = y * cols
       let last = -1
       for (let x = 0; x < cols; x += 1) {
         if (mask[off + x] !== CELL_TEXT) continue
         if (x - last - 1 <= GAP_FILL) {
-          for (let k = Math.max(0, last + 1); k < x; k += 1) mask[off + k] ||= CELL_HALO
+          for (let k = Math.max(0, last + 1); k < x; k += 1) {
+            if (mask[off + k] === CELL_TEXT || mask[off + k] === CELL_PANE) continue
+            if (this.textGap) mask[off + k] = CELL_GAP
+            else mask[off + k] ||= CELL_HALO
+          }
         }
-        for (let k = Math.max(0, x - HALO_SPAN); k <= Math.min(cols - 1, x + HALO_SPAN); k += 1) {
-          mask[off + k] ||= CELL_HALO
+        for (let k = Math.max(0, x - span); k <= Math.min(cols - 1, x + span); k += 1) {
+          if (k === x) continue
+          const v = mask[off + k]
+          if (v === CELL_TEXT || v === CELL_PANE) continue
+          // textGap: every cell in the band is a clear gap, never a tinted halo.
+          if (this.textGap) mask[off + k] = CELL_GAP
+          else mask[off + k] ||= CELL_HALO
         }
         last = x
       }

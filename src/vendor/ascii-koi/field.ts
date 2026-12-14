@@ -201,7 +201,8 @@ export function mountPond(target: HTMLElement, options: MountOptions = {}): Pond
       const py = (y + 0.5) * lineH;
       for (let x = 0; x < w; x += 1) {
         const cell = cm ? cm.mask[y * cols + x] : 0;
-        if (cell === 1) continue; // under a word: leave the background clean
+        // 1 = under a word, 4 = the clean margin beside it: both skip the water.
+        if (cell === 1 || cell === 4) continue;
         let g = scene.cell?.(x, y) ?? null;
         // [patch] In full-character mode the fish are content too, so they are
         // muted a step: a body of solid '#' covers a lot of cells and would

@@ -196,6 +196,9 @@ export class KoiSim implements Scene {
   // click on the water sets a chase point that the koi swim to, then resume
   // wandering; a new click replaces the point. Read fresh each frame.
   followMouse: boolean = false;
+  // [patch] Host-configurable toggle (theme setting `show_lily`). Read fresh
+  // each frame so toggling it never rebuilds the scene or resets the koi.
+  showLily: boolean = false;
   // [patch] Cursor-in-pond position in cell space; only used for wake splashes
   // and (in follow mode) as a proximity check. The chase target is in pixel
   // (half-row) space, matching the koi spine.
@@ -259,8 +262,8 @@ export class KoiSim implements Scene {
     }
     if (this.koi.length === 0) {
       const defs: Omit<KoiState, "s" | "spine" | "ribbon" | "rest" | "nextRest" | "chasedToken">[] = [
-        { spd: 0.018, size: 1.0, cx: PW * 0.42, cy: PH * 0.5, ax: PW * 0.3, ay: PH * 0.26, ph: 0, variety: KOI_VARIETIES[0] },
-        { spd: 0.023, size: 0.8, cx: PW * 0.6, cy: PH * 0.42, ax: PW * 0.24, ay: PH * 0.22, ph: 2.1, variety: KOI_VARIETIES[1] },
+        { spd: 0.018, size: 1.05, cx: PW * 0.42, cy: PH * 0.5, ax: PW * 0.3, ay: PH * 0.26, ph: 0, variety: KOI_VARIETIES[0] },
+        { spd: 0.023, size: 0.82, cx: PW * 0.6, cy: PH * 0.42, ax: PW * 0.24, ay: PH * 0.22, ph: 2.1, variety: KOI_VARIETIES[1] },
       ];
       this.koi = defs.map((d) => {
         const k: KoiState = { ...d, size: d.size * scale, s: d.ph, spine: [], ribbon: [], rest: 0, nextRest: 6000 + Math.random() * 14000, chasedToken: -1 };
@@ -520,6 +523,7 @@ export class KoiSim implements Scene {
     }
 
     // lily pads: drawn AFTER koi (so koi swim under them), gently bobbing, with a flower
+    if (this.showLily) {
     const padTime = this.koi[0]?.s ?? 0;
     LILY_PADS.forEach((p, i) => {
       const cxp = p.fx * PW;
@@ -551,5 +555,6 @@ export class KoiSim implements Scene {
         disk(cxp, cyp, 1.3, C_FLOWER);
       }
     });
+    }
   }
 }

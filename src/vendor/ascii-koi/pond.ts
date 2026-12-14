@@ -21,7 +21,18 @@ const BG_LAVENDER = "#ebe7ee";
 const CREST_PAPER = ["#cdd9df", "#77b5c9", "#4593ae", "#23748f", "#145a76"];
 const TROUGH_PAPER = ["#cdd9df", "#9abcca", "#74a0b2", "#55809a", "#3b6681"];
 const BG_PAPER = "#f7f5f1";
-export const AMBIENT_CP = [0x78 /* x */, 0x2b /* + */, 0x3b /* ; */, 0x3a /* : */];
+// Two ambient glyph sets, both four tone bands (0 = strongest). `classic` is
+// xiao.sh's older `x + ; :` field — what this theme has shipped since v1.6.3.
+// `braille` is the newer site's `⠿ ⠶ ⠒ ⠂` dot field (app.js: Li). A live binding
+// so a settings change can swap the field without reloading the page; the
+// renderer rebuilds its glyph table through setWaterGlyphs().
+export type AmbientGlyphs = "classic" | "braille";
+const AMBIENT_CP_CLASSIC = [0x78 /* x */, 0x2b /* + */, 0x3b /* ; */, 0x3a /* : */];
+const AMBIENT_CP_BRAILLE = [0x283f /* ⠿ */, 0x2836 /* ⠶ */, 0x2812 /* ⠒ */, 0x2802 /* ⠂ */];
+export let AMBIENT_CP = AMBIENT_CP_CLASSIC;
+export function setAmbientGlyphs(kind: AmbientGlyphs): void {
+  AMBIENT_CP = kind === "braille" ? AMBIENT_CP_BRAILLE : AMBIENT_CP_CLASSIC;
+}
 const AMBIENT_DARK = ["#4c4c4c", "#343434", "#242424", "#181818"];
 // On a light sheet the calm field is barely a texture: a dense field of
 // visible `x` out-shouts the metrics, so these sit only a step or two off the

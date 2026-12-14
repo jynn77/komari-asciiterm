@@ -85,7 +85,7 @@ export function NodeTable({ nodes, onSelect, selectedId }: {
       </div>
       <div className="node-table" role="table" aria-label="节点列表">
         <div className="node-row node-row-head" role="row">
-          <span className="col-idx">#</span><span className="col-node">REG NODE</span><span className="col-cpu">CPU</span><span className="col-mem">MEM</span><span className="col-disk">DISK</span><span className="col-net">NET ↓/↑</span><span className="col-up">UP TIME</span>
+          <span className="col-idx">#</span><span className="col-node">REG NODE</span><span className="col-cpu">CPU</span><span className="col-mem">MEM</span><span className="col-disk">DISK</span><span className="node-net col-net"><span>↓ rx</span><span>↑ tx</span></span><span className="col-up">UP TIME</span>
         </div>
         {rows.map((n, i) => {
           const m = n.metrics
@@ -130,7 +130,10 @@ export function NodeTable({ nodes, onSelect, selectedId }: {
                 <Bar value={disk} width={7} tone={n.online ? toneFor(disk) : "muted"} />
                 <span className="meter-value">{n.online ? `${Math.round(disk)}%` : "—"}</span>
               </span>
-              <span className="node-net col-net">{n.online && m ? `${speed(m.net_rx)} ${speed(m.net_tx)}` : "—"}</span>
+              <span className="node-net col-net">
+                <span className="net-down">{n.online && m ? speed(m.net_rx) : "—"}</span>
+                <span className="net-up">{n.online && m ? speed(m.net_tx) : "—"}</span>
+              </span>
               <span className="node-uptime col-up">{n.online && m ? uptime(m.uptime) : "—"}</span>
             </button>
           )

@@ -66,8 +66,8 @@ a:hover { text-decoration: underline; }
 /* Full-character mode raises the pond — see the rule next to the char-mode
    block below. */
 .crt-scanlines, .crt-vignette { position: fixed; inset: 0; pointer-events: none; }
-.crt-scanlines { z-index: 20; background: repeating-linear-gradient(0deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 1px, rgba(0,0,0,0.22) 2px); }
-.crt-vignette { z-index: 19; background: radial-gradient(140% 140% at 50% 50%, rgba(0,0,0,0) 62%, rgba(0,0,0,0.42) 100%), rgba(67,240,138,0.025); }
+.crt-scanlines { z-index: 20; background: repeating-linear-gradient(0deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 1px, rgba(0,0,0,0.10) 2px); }
+.crt-vignette { z-index: 19; background: radial-gradient(140% 140% at 50% 50%, rgba(0,0,0,0) 75%, rgba(0,0,0,0.18) 100%), rgba(67,240,138,0.02); }
 
 .terminal-shell { position: relative; z-index: 2; width: min(1480px, 100%); margin: 0 auto; padding: 22px 26px 14px; flex: 1; display: flex; flex-direction: column; }
 .terminal-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 18px; }
@@ -173,7 +173,12 @@ a:hover { text-decoration: underline; }
 .node-region { color: var(--muted); flex: 0 0 auto; }
 .node-meter { display: flex; align-items: center; gap: 7px; }
 .meter-value { width: 34px; color: var(--muted); font-size: 12px; text-align: right; }
-.node-net { color: var(--muted); white-space: nowrap; font-size: 12px; }
+.node-net { display: flex; gap: 6px; color: var(--muted); white-space: nowrap; font-size: 12px; }
+/* rx / tx each own a fixed column so the numbers line up row to row; both are
+   right-aligned so the /s units sit on one edge. */
+.node-net > span { flex: 1 1 0; min-width: 0; text-align: right; }
+.node-net .net-down { color: var(--green); }
+.node-net .net-up { color: var(--orange); }
 .node-uptime { color: var(--muted); text-align: right; }
 .table-empty { padding: 28px 0; color: var(--muted); text-align: center; }
 .table-legend { display: flex; gap: 18px; padding-top: 9px; color: var(--dim); font-size: 11px; }
@@ -365,6 +370,9 @@ a:hover { text-decoration: underline; }
 [data-char-mode="on"] .panel-rule,
 [data-char-mode="on"] .term-panel-foot { color: var(--frame, #44608a); }
 [data-char-mode="on"] .term-panel-head { color: var(--frame, #44608a); }
+/* The `─` run is a water window now (data-water-pane="line"): keep the frame
+   fully opaque and readable over the flowing pond. */
+[data-char-mode="on"] .panel-rule { color: var(--frame, #44608a); }
 [data-char-mode="on"] .panel-title { color: var(--green); }
 [data-char-mode="on"] .panel-right { color: var(--muted); }
 
@@ -542,10 +550,10 @@ a:hover { text-decoration: underline; }
   --line: #bfb4cc;
   --green: #6f4f8e;
 
-  --bar-on: #338a5b;
-  --bar-cool: #43669f;
-  --bar-warn: #9d6d14;
-  --bar-hot: #b8362a;
+  --bar-on: #10a26a;
+  --bar-cool: #2f74d0;
+  --bar-warn: #e08600;
+  --bar-hot: #e23d33;
   --bar-track: #d5cbe0;
   --orange: #9d6d14;
   --red: #b8362a;
@@ -571,10 +579,10 @@ a:hover { text-decoration: underline; }
   --line: #adc0be;
   --green: #0f766e;
 
-  --bar-on: #2c8a57;
-  --bar-cool: #2f6cb4;
-  --bar-warn: #a4710f;
-  --bar-hot: #bf3a2b;
+  --bar-on: #0d9c66;
+  --bar-cool: #2b6fc8;
+  --bar-warn: #d67c00;
+  --bar-hot: #d9342a;
   --bar-track: #ded8ca;
   --orange: #a4710f;
   --red: #bf3a2b;
@@ -620,15 +628,22 @@ a:hover { text-decoration: underline; }
 [data-mode="light"] ::selection { background: rgba(111, 79, 142, 0.2); color: var(--bright); }
 [data-mode="light"][data-tone="paper"] ::selection { background: rgba(15, 118, 110, 0.18); }
 
-/* The pond is pale ink on paper, not a wash. Scanlines on a sheet turn it
-   into grey fog, and the black vignette has to become a soft sheet shadow. */
-[data-mode="light"] .pond-canvas { opacity: 0.9; }
-[data-mode="light"] .crt-scanlines { display: none; }
+/* The pond is pale ink on paper, not a wash. Heavy black scanlines turned the
+   sheet into grey fog, so on light modes they become a very faint tint of the
+   sheet's own ink — enough CRT texture to read, too soft to muddy the paper. */
+[data-mode="light"] .pond-canvas { opacity: 1; }
+[data-mode="light"] .crt-scanlines {
+  z-index: 20;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 1px, rgba(76,58,96,0.07) 2px);
+}
+[data-mode="light"][data-tone="paper"] .crt-scanlines {
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 1px, rgba(38,58,52,0.065) 2px);
+}
 [data-mode="light"] .crt-vignette {
-  background: radial-gradient(140% 140% at 50% 50%, rgba(0,0,0,0) 66%, rgba(76,58,96,0.12) 100%);
+  background: radial-gradient(140% 140% at 50% 50%, rgba(0,0,0,0) 78%, rgba(76,58,96,0.06) 100%);
 }
 [data-mode="light"][data-tone="paper"] .crt-vignette {
-  background: radial-gradient(140% 140% at 50% 50%, rgba(0,0,0,0) 66%, rgba(38,58,52,0.10) 100%);
+  background: radial-gradient(140% 140% at 50% 50%, rgba(0,0,0,0) 78%, rgba(38,58,52,0.05) 100%);
 }
 
 /* Character mode: the green hover/selected washes have to become sheet ink. */

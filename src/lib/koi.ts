@@ -20,6 +20,14 @@ export type KoiOptions = {
   charMode?: boolean
   /** Narrow-screen `no_koi`: draw the water field but no swimmers. */
   hideKoi?: boolean
+  /** Ambient water field: xiao.sh's older `x + ; :` or the newer braille dots. */
+  waterGlyphs?: "classic" | "braille"
+  /** Full-character mode: leave one fully-clear cell beside each word. */
+  textGap?: boolean
+  /** Draw the lily pads and flower on the pond (default true). */
+  showLily?: boolean
+  /** Overall koi size multiplier (default 1). */
+  koiSize?: number
 }
 
 export function startKoi(canvas: HTMLCanvasElement, options: KoiOptions = {}): () => void {
@@ -27,7 +35,7 @@ export function startKoi(canvas: HTMLCanvasElement, options: KoiOptions = {}): (
   let handle: PondHandle | null = null
   let mask: CharMask | null = null
   const cleanups: (() => void)[] = []
-  const { followMouse = false, charMode = false, hideKoi = false } = options
+  const { followMouse = false, charMode = false, hideKoi = false, waterGlyphs = "classic", textGap = true, showLily = false, koiSize = 1 } = options
 
   void loadEngine().then((mod) => {
     if (stopped) return
@@ -44,6 +52,9 @@ export function startKoi(canvas: HTMLCanvasElement, options: KoiOptions = {}): (
       const mode = readMode()
       mod.setKoiTheme(mode)
       mod.setWaterTheme(mode)
+      mod.setAmbientGlyphs(waterGlyphs)
+      // The glyph tables snapshot AMBIENT_CP, so setAmbientGlyphs must come
+      // before this rebuild — otherwise a glyph switch leaves the old field.
       mod.setWaterGlyphs()
     }
     applyTheme()
@@ -53,7 +64,7 @@ export function startKoi(canvas: HTMLCanvasElement, options: KoiOptions = {}): (
 
     if (charMode) {
       const root = document.querySelector<HTMLElement>(".terminal-shell")
-      if (root) mask = new CharMask(root, canvas, charMetrics())
+      if (root) mask = new CharMask(root, canvas, charMetrics(), textGap)
     }
 
     handle = mod.mountPond(canvas, {
@@ -63,7 +74,11 @@ export function startKoi(canvas: HTMLCanvasElement, options: KoiOptions = {}): (
       // surface glyphs: narrow-screen `no_koi` keeps the water, drops the fish.
       scene: hideKoi
         ? (cols, rows) => new mod.Pond(cols, rows)
-        : (cols, rows) => new mod.KoiSim(cols, rows, cols < 64 ? 0.5 : charMode ? 0.72 : 1),
+        : (cols, rows) => {
+            const sim = new mod.KoiSim(cols, rows, (cols < 64 ? 0.5 : charMode ? 0.72 : 1) * koiSize)
+            sim.showLily = showLily
+            return sim
+          },
       className: "koi",
       fps: 30,
       maxDpr: 1.5,

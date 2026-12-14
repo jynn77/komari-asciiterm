@@ -16,13 +16,17 @@ export type Config = {
   show_ping: boolean
   ping_hours: "1" | "6" | "24"
   pond: boolean
+  water_glyphs: "classic" | "braille"
   mobile_bg: "full" | "no_koi" | "none"
   char_mode: boolean
+  text_gap: boolean
   globe: boolean
   globe_style: "lines" | "dots"
   globe_leaders: boolean
   crt: boolean
   koi_follow: boolean
+  show_lily: boolean
+  koi_size: number
 }
 
 type Field = {

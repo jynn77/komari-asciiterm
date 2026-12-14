@@ -2,7 +2,7 @@
   "name": "komari-asciiterm",
   "short": "asciiterm",
   "description": "全字符终端风格 Komari 主题：等宽框线面板、字符量表、三网延迟字符网格、可旋转节点地球与灵鲤水面，并支持内容与字符共融的全字符模式。 / Terminal-style Komari theme built from monospace characters, with a rotatable node globe and a living koi pond.",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "author": "jynn77",
   "url": "https://github.com/jynn77/komari-asciiterm",
   "preview": "preview.png",
@@ -60,9 +60,19 @@
         "help": "内容与水面共用同一张字符网格：字符绕开文字流动、面板框线由字符绘制、节点状态染色周围字符；关闭则回到卡片式面板渲染"
       },
       {
+        "key": "text_gap", "type": "switch", "default": true,
+        "name": { "zh-CN": "文字两侧留白", "en": "Text side gap" },
+        "help": "仅全字符模式生效：文字左右各留出干净空位，不渲染水面字符、也没有被节点状态染色的 halo。关闭则水面紧贴文字，并带原来的状态染色"
+      },
+      {
         "key": "pond", "type": "switch", "default": true,
         "name": { "zh-CN": "显示灵鲤水面", "en": "Show koi pond" },
         "help": "xiao.sh 同款字符水面与锦鲤背景，关闭后为纯终端黑底"
+      },
+      {
+        "key": "water_glyphs", "type": "select", "default": "classic", "options": "classic,braille",
+        "name": { "zh-CN": "水面底纹字符", "en": "Water field glyphs" },
+        "help": "classic=xiao.sh 旧版的 x + ; : 字符水面（默认）；braille=新版 xiao.sh 的 ⠿ ⠶ ⠒ ⠂ 盲文点阵水面。只换静态底纹字形，锦鲤、涟漪与配色不变"
       },
       {
         "key": "mobile_bg", "type": "select", "default": "no_koi", "options": "full,no_koi,none",
@@ -93,6 +103,17 @@
         "key": "koi_follow", "type": "switch", "default": true,
         "name": { "zh-CN": "灵鲤点击追逐", "en": "Koi chase clicks" },
         "help": "点击水面任意位置，灵鲤游向该点，到达后自由游动；新点击覆盖旧目标"
+      },
+      {
+        "key": "show_lily", "type": "switch", "default": false,
+        "name": { "zh-CN": "显示荷叶", "en": "Show lily pads" },
+        "help": "水面上的三片荷叶与一朵荷花，锦鲤会从荷叶下游过；关闭后只留锦鲤与水面"
+      },
+      {
+        "key": "koi_size", "type": "number", "default": 1,
+        "min": 0.5, "max": 2,
+        "name": { "zh-CN": "锦鲤大小", "en": "Koi size" },
+        "help": "锦鲤整体大小的倍率：1 为默认，一大一小；调大更饱满、调小更灵巧"
       }
     ]
   }

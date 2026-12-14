@@ -71,7 +71,7 @@ export const GLOBE_GLYPHS: Record<GlobeStyle, GlobeGlyphs> = {
   // brightest line on the sphere, leaders link labels without competing, and
   // nodes are the only saturated marks.
   lines: {
-    chars: ["", "\u00b7", "\u00b7", "\u00b7", "\u00b7", "\u00b7", "\u25cb", "\u25cf"],
+    chars: ["", "\u00b7", "\u00b7", "\u00b7", "\u2500", "\u00b7", "\u25cb", "\u25cf"],
     colors: [
       "transparent",
       "rgba(56,110,88,0.62)",
@@ -89,7 +89,7 @@ export const GLOBE_GLYPHS: Record<GlobeStyle, GlobeGlyphs> = {
   // dimmer than the land so it reads as annotation rather than as a coastline
   // running off the continent.
   dots: {
-    chars: ["", ".", "\u00b7", "\u2022", "\u00b7", "\u00b7", "\u25cb", "\u25cf"],
+    chars: ["", ".", "\u00b7", "\u2022", "\u2500", "\u00b7", "\u25cb", "\u25cf"],
     colors: [
       "transparent",
       "rgba(56,110,88,0.75)",
@@ -406,21 +406,15 @@ function stampSeg(r: Raster, x0: number, y0: number, x1: number, y1: number, lay
   }
 }
 
-/** Dash lengths in cells: a blueprint leader is a stipple, not a hairline. */
-const DASH_ON = 1.1
-const DASH_OFF = 1.3
-const DASH_PERIOD = DASH_ON + DASH_OFF
-
-/** Stamped along a polyline segment, carrying the dash phase in and out. */
-function stampDash(
+/** A leader is a continuous hairline: stamp every cell along the segment. */
+function stampLine(
   r: Raster,
   x0: number,
   y0: number,
   x1: number,
   y1: number,
   layer: number,
-  phase: number,
-): number {
+): void {
   const cell = Math.min(r.cw, r.lh)
   const dx = x1 - x0
   const dy = y1 - y0
@@ -428,11 +422,8 @@ function stampDash(
   const steps = Math.max(1, Math.ceil(dist / (cell * 0.4)))
   for (let s = 0; s <= steps; s += 1) {
     const t = s / steps
-    if ((phase + (dist * t) / cell) % DASH_PERIOD < DASH_ON) {
-      stamp(r, x0 + dx * t, y0 + dy * t, layer)
-    }
+    stamp(r, x0 + dx * t, y0 + dy * t, layer)
   }
-  return (phase + dist / cell) % DASH_PERIOD
 }
 
 /* -------------------------------------------------------------- line style */
@@ -714,8 +705,8 @@ function layoutSide(
     label.online = item.online
 
     // Elbow: horizontal out of the marker, then a short diagonal to the label.
-    const phase = stampDash(r, item.x, item.y, bendX, item.y, LAYER_LEADER, 0)
-    stampDash(r, bendX, item.y, tipX, y, LAYER_LEADER, phase)
+    stampLine(r, item.x, item.y, bendX, item.y, LAYER_LEADER)
+    stampLine(r, bendX, item.y, tipX, y, LAYER_LEADER)
   }
 }
 
