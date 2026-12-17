@@ -167,6 +167,24 @@ a:hover { text-decoration: underline; }
    would leave the slack after a short name as dead space inside the row. */
 .node-name { display: flex; align-items: center; gap: 8px; justify-self: start; max-width: 100%; color: var(--bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .node-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Xbox-style live readout on the name: the decoding glyphs glow while hovered. */
+.node-name-text.is-scrambling { color: var(--green); }
+/* Offline rows flip to a red plate with OFFLINE ink on hover; the word
+   decodes exactly like the online name, and the plate breathes softly. */
+.node-name-text.is-offline-hover {
+  background: var(--red);
+  color: #fff;
+  padding: 0 5px;
+  margin-left: -5px;
+  letter-spacing: .08em;
+  text-overflow: clip;
+  animation: offline-plate-pulse 1.15s ease-in-out infinite;
+}
+@keyframes offline-plate-pulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.16); }
+}
+[data-mode="light"] .node-name-text.is-offline-hover { color: #fff; }
 .status-dot { color: var(--green); font-size: 10px; }
 .is-offline .status-dot { color: var(--dim); }
 .is-offline .node-name { color: var(--muted); }
@@ -187,7 +205,7 @@ a:hover { text-decoration: underline; }
 .legend-off { color: var(--dim); }
 .legend-total { margin-left: auto; }
 
-/* Meters: one glyph per cell and no brackets — the run of blocks is the bar.
+ /* Meters: one glyph per cell and no brackets — the run of blocks is the bar.
    Empty cells keep the same glyph in near-water ink, so the track holds its
    width (and the number beside it never moves) without a hatched `░` texture. */
 .ascii-bar { white-space: pre; letter-spacing: -0.04em; display: inline-block; vertical-align: middle; }
@@ -290,9 +308,10 @@ a:hover { text-decoration: underline; }
   line-height: 15px;
 }
 .footer-keys { color: var(--muted); white-space: nowrap; }
+.footer-xy { color: var(--dim); white-space: pre; font-variant-numeric: tabular-nums; }
 .footer-message { flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* No footer text configured → the credit still needs to sit at the right edge. */
-.footer-inner > .footer-credit:first-child, .footer-keys + .footer-credit { margin-left: auto; }
+.footer-inner > .footer-credit:first-child, .footer-keys + .footer-credit, .footer-xy + .footer-credit { margin-left: auto; }
 .footer-credit { white-space: nowrap; }
 
 @media (max-width: 900px) {
@@ -679,3 +698,14 @@ a:hover { text-decoration: underline; }
   white-space: nowrap;
 }
 .palette-btn:hover { color: var(--green); }
+.hdr-toggle {
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
+  white-space: nowrap;
+}
+.hdr-toggle:hover { color: var(--green); }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { api, useNodes } from "@/lib/api"
 import type { KMe, KPublic } from "@/lib/komari"
 import { measureCharGrid } from "@/lib/charGrid"
@@ -35,8 +35,12 @@ export default function App() {
   const [systemDark, setSystemDark] = useState(() =>
     typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches,
   )
-  // `p` / the header button cycle through the three modes for this session.
+  // `d` picks a concrete dark/light (and leaves auto); `p` toggles auto on/off.
+  // Both are session-only overrides, never written back to the theme settings.
   const [override, setOverride] = useState<"dark" | "light" | "auto" | null>(null)
+  // CRT can be flipped at runtime with `r`; the manifest value is the initial
+  // state and is re-synced whenever the config arrives from the backend.
+  const [crt, setCrt] = useState(() => (cachedConfig() ?? DEFAULTS).crt !== false)
   const [narrow, setNarrow] = useState(() =>
     typeof matchMedia === "function" && matchMedia("(max-width: 768px)").matches,
   )
@@ -46,22 +50,26 @@ export default function App() {
   // to the system theme without a reload.
   const mode: "dark" | "light" | "auto" = override ?? config.color_mode
   const palette: "dark" | "light" = mode === "auto" ? (systemDark ? "dark" : "light") : mode
-  const togglePalette = useCallback(() => {
-    setOverride((cur) => {
-      const m = cur ?? config.color_mode
-      return m === "dark" ? "light" : m === "light" ? "auto" : "dark"
-    })
-  }, [config.color_mode])
+  // `p`: enter auto (follow the OS), or leave it and pin the current sheet.
+  const toggleAuto = useCallback(() => {
+    setOverride(mode === "auto" ? palette : "auto")
+  }, [mode, palette])
+  // `d`: flip the visible sheet and drop auto — a manual choice is explicit.
+  const toggleDark = useCallback(() => {
+    setOverride(palette === "dark" ? "light" : "dark")
+  }, [palette])
   const [siteName, setSiteName] = useState("Komari Monitor")
   const [me, setMe] = useState<KMe | null>(null)
   const [route, setRoute] = useState<number | null>(readRoute)
   const [now, setNow] = useState(() => new Date())
   const [selected, setSelected] = useState(0)
+  const pointerRef = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
     void loadConfig().then((cfg) => {
       setConfig(cfg)
       setOverride(null)
+      setCrt(cfg.crt !== false)
     })
     if (!DEMO) {
       void api<KPublic["data"]>("/public").then((d) => { if (d?.sitename) setSiteName(d.sitename) }).catch(() => {})
@@ -69,10 +77,27 @@ export default function App() {
     }
     const timer = setInterval(() => setNow(new Date()), 1000)
     const sync = () => setRoute(readRoute())
+    // Coordinates live in a ref-backed span: update the text node directly so
+    // pointer movement never re-renders the tree.
+    let raf = 0
+    let px = 0
+    let py = 0
+    const onPointer = (e: PointerEvent) => {
+      px = e.clientX
+      py = e.clientY
+      if (raf) return
+      raf = requestAnimationFrame(() => {
+        raf = 0
+        if (pointerRef.current) pointerRef.current.textContent = `x:${String(px).padStart(4, " ")} y:${String(py).padStart(4, " ")}`
+      })
+    }
     addEventListener("popstate", sync)
+    addEventListener("pointermove", onPointer, { passive: true })
     return () => {
       clearInterval(timer)
       removeEventListener("popstate", sync)
+      removeEventListener("pointermove", onPointer)
+      if (raf) cancelAnimationFrame(raf)
     }
   }, [])
 
@@ -118,9 +143,21 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
-      if (e.key === "p" || e.key === "P") {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const key = e.key.toLowerCase()
+      if (key === "p") {
         e.preventDefault()
-        togglePalette()
+        toggleAuto()
+        return
+      }
+      if (key === "d") {
+        e.preventDefault()
+        toggleDark()
+        return
+      }
+      if (key === "r") {
+        e.preventDefault()
+        setCrt((v) => !v)
         return
       }
       if (e.key === "Escape" && route !== null) {
@@ -143,7 +180,7 @@ export default function App() {
     }
     addEventListener("keydown", onKey)
     return () => removeEventListener("keydown", onKey)
-  }, [route, list, selected, go, togglePalette])
+  }, [route, list, selected, go, toggleAuto, toggleDark])
 
   useEffect(() => {
     document.title = activeNode ? `${activeNode.name} · ${siteName}` : `${config.site_title || siteName} · komari-asciiterm`
@@ -189,7 +226,7 @@ export default function App() {
   return (
     <div className="terminal-app" data-char-mode={config.char_mode ? "on" : "off"} data-mode={palette} data-tone={config.light_tone}>
       <PondBackground show={pondShow} follow={config.koi_follow} charMode={config.char_mode} hideKoi={hideKoi} waterGlyphs={config.water_glyphs} textGap={config.text_gap} showLily={config.show_lily} koiSize={config.koi_size} />
-      {config.crt !== false && (
+      {crt && (
         <>
           <div className="crt-scanlines" aria-hidden />
           <div className="crt-vignette" aria-hidden />
@@ -206,8 +243,26 @@ export default function App() {
             </div>
           </div>
           <div className="header-status">
-            <button type="button" className="palette-btn" onClick={togglePalette}>
-              [p] {mode}
+            <button type="button" className="palette-btn" onClick={toggleDark} title="[d] dark / light">
+              [d] {palette}
+            </button>
+            <button
+              type="button"
+              className={`hdr-toggle${mode === "auto" ? " tone-ok" : ""}`}
+              onClick={toggleAuto}
+              title="[p] auto on / off"
+              aria-pressed={mode === "auto"}
+            >
+              [p] auto
+            </button>
+            <button
+              type="button"
+              className={`hdr-toggle${crt ? " tone-ok" : ""}`}
+              onClick={() => setCrt((v) => !v)}
+              title="[r] CRT on / off"
+              aria-pressed={crt}
+            >
+              [r] crt
             </button>
             <span className={error ? "tone-hot" : "tone-ok"}>{error ? "× link interrupted" : "● live"}</span>
             <span className="header-clock">{clock(now)}</span>
@@ -272,6 +327,7 @@ export default function App() {
       <footer className="terminal-footer">
         <div className="footer-inner">
           <span className="footer-keys">[↑↓] select&nbsp;&nbsp;[enter] open&nbsp;&nbsp;[esc] back</span>
+          <span className="footer-xy" ref={pointerRef}>x:   0 y:   0</span>
           {config.footer ? <span className="footer-message">{config.footer}</span> : null}
           <span className="footer-credit">komari-asciiterm · {summary.online}/{summary.total} online</span>
         </div>

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react"
 import type { Node } from "@/lib/api"
 import { bytes, pad, percent, speed, truncate, uptime } from "@/lib/format"
 import { Bar, toneFor } from "./Bar"
+import { ScrambleName } from "./ScrambleName"
 
 /** Tone the water characters next to this row: 1 ok, 2 warn, 3 hot, 4 offline. */
 function charTone(n: Node): number {
@@ -116,7 +117,7 @@ export function NodeTable({ nodes, onSelect, selectedId }: {
               <span className="node-name col-node">
                 <span className="node-region col-reg">[{n.country || "??"}]</span>
                 <span className="status-dot">{n.online ? "●" : "○"}</span>
-                <span className="node-name-text">{truncate(n.name, 24)}</span>
+                <ScrambleName name={truncate(n.name, 24)} online={n.online} />
               </span>
               <span className="node-meter col-cpu">
                 <Bar value={cpu} width={7} tone={n.online ? toneFor(cpu) : "muted"} />
