@@ -73,6 +73,10 @@ export interface GlobeGlyphs {
 // roundness comes from the gentle ink ramp; squares still read as continents.
 const DOTS_LAND_CHARS = ["\u25a0", "\u25a0", "\u25a0", "\u25a0", "\u25a0", "\u25a0", "\u25a0", "\u25a0", "\u25a0"]
 const DOTS_SEA_CHARS = ["\u2219", "\u2219", "\u2219", "\u2219", "\u2219", "\u2219", "\u2219", "\u2219", "\u2219"]
+// Uniform point size across the whole sphere. A stepped size ramp traced a
+// hard concentric circle at the band where 3px jumped to 4px (z≈0.75, r≈0.66R)
+// — visible on both ocean and land, and starkest over the even ocean bed.
+// Roundness must come from the ink ladder alone, never from a size boundary.
 const RAMP_FONT_SMALL = [3, 3, 3, 3, 3, 3, 3, 3, 3]
 const RAMP_FONT_LAND = [3, 3, 3, 3, 3, 3, 3, 3, 3]
 
@@ -208,6 +212,11 @@ function buildRamp(ink: string[], alpha: number, bias = 1): string[] {
     const [r, g, b] = parseInk(ink[idx])
     out.push(`rgba(${r},${g},${b},${alpha.toFixed(2)})`)
   }
+  // Merge the innermost shade into its neighbour. Only z≈1 reaches the last
+  // band, so leaving it as the single brightest notch paints a lone hot dot at
+  // the exact centre. Folding it into the previous band hands the face over to
+  // that step, which covers a wider disc — no centre bullseye.
+  out[SHADE_STEPS - 1] = out[SHADE_STEPS - 2]
   return out
 }
 
