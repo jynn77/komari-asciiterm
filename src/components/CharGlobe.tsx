@@ -273,7 +273,7 @@ export function CharGlobe({
   }, [grid, rows, style, leaders, glyphs])
 
   return (
-    <div ref={hostRef} className="char-globe" onClick={onFocus}>
+    <div ref={hostRef} className="char-globe" data-pond-ignore onClick={onFocus}>
       <canvas ref={canvasRef} className="char-globe-canvas" data-char-block="disc" aria-label="节点分布字符地球" role="img" />
     </div>
   )
