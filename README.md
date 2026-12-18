@@ -54,7 +54,12 @@ https://github.com/jynn77/komari-asciiterm
 | `show_ping` | 开 | 详情页三网延迟网格与丢包率（需后台配置延迟监控任务） |
 | `ping_hours` | `1` | 延迟范围 `1` / `6` / `24` 小时 |
 | `char_mode` | 开 | 全字符模式：内容与字符共用同一网格，字符绕开文字流动；关闭回到面板模式 |
+| `bg_mode` | `pond` | 背景：`pond` 字符灵鲤水面 / `waves` 条纹波浪丝带（换掉水面，不叠加） |
 | `pond` | 开 | xiao.sh 同款字符水面与锦鲤，关闭后为纯终端黑底 |
+| `waves_layout` | `helix` | 波浪主线：`helix` 双股反向缠绕 / `ribbon` 原始单股丝带 |
+| `waves_palette` | `greenCyanBlue` | 波浪配色：`greenCyanBlue` / `jadeInk` / `violet` / `lavender` / `ember` / `ice` |
+| `waves_ramp` | `minimal` | 波浪字符梯度（暗→亮）：`minimal` / `dots` / `classic` / `fine` / `round` / `blocks` / `wave` / `mixed` |
+| `waves_mirror` / `waves_wires` / `waves_grain` / `waves_turns` / `waves_radius` / `waves_speed` / `waves_hover` | — | 波浪镜像、丝数、粒度、圈数、螺径、速度、鼠标搅动 |
 | `globe` | 开 | 节点地图地球：按国家聚簇标出节点，拖动旋转视角；关闭后不显示该面板 |
 | `globe_style` | `dots` | 地球样式：`dots` 字符点阵星球（陆地实心填充）/ `lines` 线状图纸地球（经纬网格 + 海岸线） |
 | `globe_leaders` | 开 | 标签引线：球体两侧标出国家码并用虚线引线连到节点；关闭后球体更大、画面更干净 |
@@ -68,9 +73,11 @@ https://github.com/jynn77/komari-asciiterm
 | `p` | 开/关 auto 配色（跟随系统）；退出 auto 时固定当前实际配色 |
 | `d` | 直接切换深/浅色，并退出 auto |
 | `r` | 开关 CRT 扫描线 |
+| `b` | 隐藏入口：波浪背景（`bg_mode=waves`）下呼出/关闭背景设置面板（主线、配色、字符、镜像、丝数等实时可调） |
 | `↑` `↓` / `Enter` / `Esc` | 选择节点 / 打开详情 / 返回 |
 
-快捷键只改本次会话的显示，不改后台主题设置，刷新后恢复为设置值。
+`p` / `d` / `r` 只改本次会话的显示，不改后台主题设置，刷新后恢复为设置值。
+`b` 面板里的波浪参数会自动保存在本机浏览器，刷新后仍生效，且不会改动后台主题设置；`?settings=` 预览参数优先级最高，仅当次生效。
 
 ## 开发
 

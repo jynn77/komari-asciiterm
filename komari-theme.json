@@ -2,7 +2,7 @@
   "name": "komari-asciiterm",
   "short": "asciiterm",
   "description": "全字符终端风格 Komari 主题：等宽框线面板、字符量表、三网延迟字符网格、可旋转节点地球与灵鲤水面，并支持内容与字符共融的全字符模式。 / Terminal-style Komari theme built from monospace characters, with a rotatable node globe and a living koi pond.",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "author": "jynn77",
   "url": "https://github.com/jynn77/komari-asciiterm",
   "preview": "preview.png",
@@ -54,6 +54,63 @@
         "help": "延迟字符网格覆盖 1 / 6 / 24 小时"
       },
       { "name": { "zh-CN": "背景", "en": "Background" }, "type": "title" },
+      {
+        "key": "bg_mode", "type": "select", "default": "pond", "options": "pond,waves",
+        "name": { "zh-CN": "背景样式", "en": "Background style" },
+        "help": "pond=xiao.sh 字符灵鲤水面（默认）；waves=Originkit 风格条纹波浪（丝线束在字符网格上扭转收束），换掉水面而不是叠加。选择 waves 后按隐藏快捷键 b 可呼出面板实时调参，改动会自动保存在本机"
+      },
+      { "name": { "zh-CN": "条纹波浪设置", "en": "Striped waves" }, "type": "title" },
+      {
+        "key": "waves_layout", "type": "select", "default": "helix", "options": "helix,ribbon",
+        "name": { "zh-CN": "波浪主线", "en": "Waves main line" },
+        "help": "helix=双螺旋（默认，两股丝线反向缠绕收束）；ribbon=原始单股丝带（一条丝带扭转摆动）。也可用 b 键面板里的「主线」切换，改动会保存在本机"
+      },
+      {
+        "key": "waves_palette", "type": "select", "default": "greenCyanBlue", "options": "greenCyanBlue,jadeInk,violet,lavender,ember,ice",
+        "name": { "zh-CN": "波浪配色", "en": "Waves palette" },
+        "help": "greenCyanBlue=绿-青-蓝（默认）；jadeInk=青绿墨；violet=原版蓝紫；lavender=淡紫（贴合浅色底）；ember=琥珀橙；ice=冰蓝。深浅色各有配套色组"
+      },
+      {
+        "key": "waves_ramp", "type": "select", "default": "minimal",
+        "options": "minimal,dots,classic,fine,round,blocks,wave,mixed",
+        "name": { "zh-CN": "字符梯度", "en": "Character ramp" },
+        "help": "组成丝线的字符梯度，从暗到亮：minimal=极简少档（默认）、dots=点+中点、classic=横笔、fine=细笔、round=圈、blocks=方块条纹、wave=斜笔波纹、mixed=混合。也可用 b 键面板切换"
+      },
+      {
+        "key": "waves_mirror", "type": "switch", "default": true,
+        "name": { "zh-CN": "左右镜像", "en": "Mirror waves" },
+        "help": "开启后整条丝带左右翻转，从右上涌向左下；关闭则从左下涌向右上"
+      },
+      {
+        "key": "waves_wires", "type": "number", "default": 4, "min": 1, "max": 12,
+        "name": { "zh-CN": "丝数", "en": "Filaments" },
+        "help": "每条链由几根细丝拧成：1 为单根链，数越大丝束越饱满（默认 4）"
+      },
+      {
+        "key": "waves_grain", "type": "number", "default": 7, "min": 6, "max": 24,
+        "name": { "zh-CN": "字符粒度", "en": "Glyph grain" },
+        "help": "字符格子的行高（px）：数字越小字符越细密（默认 7）"
+      },
+      {
+        "key": "waves_turns", "type": "number", "default": 3, "min": 0, "max": 8,
+        "name": { "zh-CN": "螺旋圈数", "en": "Helix turns" },
+        "help": "双螺旋沿丝带缠绕的圈数：0 为不缠绕的单股丝带（默认 3）"
+      },
+      {
+        "key": "waves_radius", "type": "number", "default": 0.11, "min": 0.04, "max": 0.3,
+        "name": { "zh-CN": "螺旋半径", "en": "Helix radius" },
+        "help": "双螺旋摆幅（占半高比例）：越大两股分得越开、缠绕越松（默认 0.11）"
+      },
+      {
+        "key": "waves_speed", "type": "number", "default": 1, "min": 0, "max": 3,
+        "name": { "zh-CN": "流动速度", "en": "Flow speed" },
+        "help": "丝带流动速度倍率：0 静止，越大越快（默认 1）"
+      },
+      {
+        "key": "waves_hover", "type": "number", "default": 1, "min": 0, "max": 2,
+        "name": { "zh-CN": "鼠标搅动", "en": "Pointer stir" },
+        "help": "鼠标经过时丝带被搅动的变化强度：深色下发亮、浅色下变成主题饱和色（默认 1）；0 关闭互动"
+      },
       {
         "key": "char_mode", "type": "switch", "default": true,
         "name": { "zh-CN": "全字符模式", "en": "Full character mode" },

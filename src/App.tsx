@@ -3,15 +3,17 @@ import { api, useNodes } from "@/lib/api"
 import type { KMe, KPublic } from "@/lib/komari"
 import { measureCharGrid } from "@/lib/charGrid"
 import { setGlobeTheme } from "@/lib/charGlobe"
-import { cachedConfig, DEFAULTS, loadConfig, VERSION, type Config } from "@/lib/config"
+import { cachedConfig, cachedWavesSettings, DEFAULTS, loadConfig, saveWavesSettings, urlSettings, VERSION, type Config } from "@/lib/config"
 import { DEMO, demoNodes } from "@/lib/demo"
 import { bytes, clock, speed } from "@/lib/format"
 import { COUNTRY_COORDS } from "@/vendor/globe/country-coords"
 import { AsciiLogo } from "./components/AsciiLogo"
+import { BackgroundSettings } from "./components/BackgroundSettings"
 import { CharGlobe } from "./components/CharGlobe"
 import { NodeDetail } from "./components/NodeDetail"
 import { NodeTable } from "./components/NodeTable"
 import { PondBackground } from "./components/PondBackground"
+import { StripedWavesBackground, type WavesSettings } from "./components/StripedWavesBackground"
 import { TerminalPanel } from "./components/TerminalPanel"
 
 function readRoute(): number | null {
@@ -27,6 +29,40 @@ function readRoute(): number | null {
  */
 const GLOBE_ROWS = 16
 
+/** Project the theme config into the live waves settings object. */
+function wavesFromConfig(cfg: Config): WavesSettings {
+  return {
+    palette: cfg.waves_palette,
+    ramp: cfg.waves_ramp,
+    mirror: cfg.waves_mirror,
+    wires: cfg.waves_wires,
+    grain: cfg.waves_grain,
+    layout: cfg.waves_layout,
+    helixTurns: cfg.waves_turns,
+    helixRadius: cfg.waves_radius,
+    speed: cfg.waves_speed,
+    hover: cfg.waves_hover,
+  }
+}
+
+/**
+ * Resolve the effective panel settings. Precedence (highest last): manifest
+ * defaults < served theme config < locally persisted panel edits < `?settings=`
+ * URL overrides — so a preview link always wins while the visitor's own tweaks
+ * survive a reload without touching the operator's backend config.
+ */
+function resolveWaves(cfg: Config): WavesSettings {
+  const rawUrl = urlSettings()
+  const url: Partial<WavesSettings> = {}
+  const map: Record<string, keyof WavesSettings> = {
+    waves_palette: "palette", waves_ramp: "ramp", waves_mirror: "mirror", waves_wires: "wires",
+    waves_grain: "grain", waves_layout: "layout", waves_turns: "helixTurns",
+    waves_radius: "helixRadius", waves_speed: "speed", waves_hover: "hover",
+  }
+  for (const [k, field] of Object.entries(map)) if (rawUrl[k] !== undefined) (url as Record<string, unknown>)[field] = rawUrl[k]
+  return { ...wavesFromConfig(cfg), ...cachedWavesSettings(), ...url } as WavesSettings
+}
+
 export default function App() {
   const live = useNodes(!DEMO)
   const nodes = DEMO ? demoNodes : live.nodes
@@ -41,6 +77,10 @@ export default function App() {
   // CRT can be flipped at runtime with `r`; the manifest value is the initial
   // state and is re-synced whenever the config arrives from the backend.
   const [crt, setCrt] = useState(() => (cachedConfig() ?? DEFAULTS).crt !== false)
+  // Live striped-waves settings: config → persisted panel edits → URL override,
+  // and runtime edits via the hidden `b` panel are written back to localStorage.
+  const [wavesSettings, setWavesSettings] = useState<WavesSettings>(() => resolveWaves(cachedConfig() ?? DEFAULTS))
+  const [bgPanel, setBgPanel] = useState(false)
   const [narrow, setNarrow] = useState(() =>
     typeof matchMedia === "function" && matchMedia("(max-width: 768px)").matches,
   )
@@ -70,6 +110,7 @@ export default function App() {
       setConfig(cfg)
       setOverride(null)
       setCrt(cfg.crt !== false)
+      setWavesSettings(resolveWaves(cfg))
     })
     if (!DEMO) {
       void api<KPublic["data"]>("/public").then((d) => { if (d?.sitename) setSiteName(d.sitename) }).catch(() => {})
@@ -160,6 +201,11 @@ export default function App() {
         setCrt((v) => !v)
         return
       }
+      if (key === "b") {
+        e.preventDefault()
+        setBgPanel((v) => !v)
+        return
+      }
       if (e.key === "Escape" && route !== null) {
         e.preventDefault()
         go(null)
@@ -221,11 +267,15 @@ export default function App() {
   // Narrow screens: `none` puts the pond away entirely, `no_koi` keeps the
   // water but leaves the fish out. Desktops always see the full scene.
   const hideKoi = narrow && config.mobile_bg !== "full"
-  const pondShow = config.pond && !(narrow && config.mobile_bg === "none")
+  const bgOff = narrow && config.mobile_bg === "none"
+  const waves = config.bg_mode === "waves"
+  const pondShow = !waves && config.pond && !bgOff
+  const wavesShow = waves && !bgOff
 
   return (
-    <div className="terminal-app" data-char-mode={config.char_mode ? "on" : "off"} data-mode={palette} data-tone={config.light_tone}>
+    <div className="terminal-app" data-char-mode={config.char_mode ? "on" : "off"} data-bg={waves ? "waves" : "pond"} data-mode={palette} data-tone={config.light_tone}>
       <PondBackground show={pondShow} follow={config.koi_follow} charMode={config.char_mode} hideKoi={hideKoi} waterGlyphs={config.water_glyphs} textGap={config.text_gap} showLily={config.show_lily} koiSize={config.koi_size} />
+      <StripedWavesBackground settings={wavesSettings} show={wavesShow} charMode={config.char_mode} textGap={config.text_gap} />
       {crt && (
         <>
           <div className="crt-scanlines" aria-hidden />
@@ -318,6 +368,20 @@ export default function App() {
             </TerminalPanel>
           )}
         </main>
+
+        {waves && bgPanel && !bgOff && (
+          <BackgroundSettings
+            settings={wavesSettings}
+            onChange={(next) => {
+              // Persist only the fields the visitor actually changed on top of
+              // prior local edits — never bake config defaults or `?settings=`
+              // preview overrides into permanent storage.
+              saveWavesSettings({ ...cachedWavesSettings(), ...next })
+              setWavesSettings((prev) => ({ ...prev, ...next }))
+            }}
+            onClose={() => setBgPanel(false)}
+          />
+        )}
       </div>
 
       {/* Outside the shell: the status line belongs to the window, not to the

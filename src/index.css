@@ -63,6 +63,9 @@ a:hover { text-decoration: underline; }
    you. Viewport width is the same with or without the scrollbar, so the water
    and the fish stay exactly where they were. */
 .pond-canvas { position: fixed; inset: 0; width: 100vw; height: 100%; z-index: 0; pointer-events: none; opacity: 0.38; }
+/* Striped Waves wallpaper: same plane as the pond. The wire bundle carries
+   its own colour, so keep it behind the terminal text without overwhelming it. */
+.waves-canvas { position: fixed; inset: 0; width: 100vw; height: 100%; z-index: 0; pointer-events: none; opacity: 0.62; }
 /* Full-character mode raises the pond — see the rule next to the char-mode
    block below. */
 .crt-scanlines, .crt-vignette { position: fixed; inset: 0; pointer-events: none; }
@@ -369,6 +372,9 @@ a:hover { text-decoration: underline; }
    behind words. Not quite 1: the palette is now the source site's neutral grey
    ramp (#4c4c4c → #181818), and 0.86 keeps it from greying out the tables. */
 [data-char-mode="on"] .pond-canvas { opacity: 0.86; }
+/* Full-character mode: the wire bundle shares the grid and clears cells behind
+   words via CharMask, so it can rise and read as part of the same plane. */
+[data-char-mode="on"][data-bg="waves"] .waves-canvas { opacity: 0.8; }
 [data-char-mode="on"] .terminal-shell { line-height: var(--lh, 19px); }
 /* Every offset is a whole number of cells, so glyphs start exactly on a grid
    edge and the text mask produces clean channels instead of ragged ones. */
@@ -709,3 +715,77 @@ a:hover { text-decoration: underline; }
   white-space: nowrap;
 }
 .hdr-toggle:hover { color: var(--green); }
+
+/* Background settings panel — a terminal-style sheet toggled with `b`. It
+   floats above the shell so the waves stay visible while tuning parameters. */
+.bg-settings {
+  position: fixed;
+  right: 22px;
+  bottom: 52px;
+  z-index: 30;
+  width: 322px;
+  max-width: calc(100vw - 32px);
+  padding: 0 0 8px;
+  color: var(--text);
+  background: var(--bg-panel);
+  border: 1px solid var(--green);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.45), 0 0 0 1px rgba(0,0,0,0.5);
+  backdrop-filter: blur(6px);
+  font-size: 12px;
+}
+.bg-settings-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; border-bottom: 1px solid var(--line); }
+.bg-settings-title { color: var(--green); letter-spacing: 0.06em; }
+.bg-settings-close { border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 0; }
+.bg-settings-close:hover { color: var(--green); }
+.bg-settings-section { margin: 10px 12px 6px; color: var(--dim); letter-spacing: 0.05em; }
+.layout-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin: 0 12px; }
+.layout-choice {
+  padding: 6px 7px; cursor: pointer; text-align: center;
+  border: 1px solid var(--line); background: transparent; color: var(--muted);
+  font-size: 11px;
+}
+.layout-choice:hover { border-color: var(--green); color: var(--text); }
+.layout-choice.active { border-color: var(--green); color: var(--bright); box-shadow: inset 0 0 0 1px rgba(67,240,138,0.3); }
+.palette-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin: 0 12px; }
+.palette-choice {
+  display: flex; align-items: center; gap: 7px;
+  padding: 5px 7px; cursor: pointer; text-align: left;
+  border: 1px solid var(--line); background: transparent; color: var(--muted);
+  font-size: 11px;
+}
+.palette-choice:hover { border-color: var(--green); color: var(--text); }
+.palette-choice.active { border-color: var(--green); color: var(--bright); box-shadow: inset 0 0 0 1px rgba(67,240,138,0.3); }
+.swatch { display: inline-flex; flex: 0 0 auto; }
+.swatch i { display: block; width: 7px; height: 12px; }
+.swatch i:first-child { border-radius: 2px 0 0 2px; }
+.swatch i:last-child { border-radius: 0 2px 2px 0; }
+.ramp-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin: 0 12px; }
+.ramp-choice {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 4px 7px; cursor: pointer; text-align: left;
+  border: 1px solid var(--line); background: transparent; color: var(--muted);
+  font-size: 11px;
+}
+.ramp-choice:hover { border-color: var(--green); color: var(--text); }
+.ramp-choice.active { border-color: var(--green); color: var(--bright); box-shadow: inset 0 0 0 1px rgba(67,240,138,0.3); }
+.ramp-preview { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1px; color: var(--green); white-space: nowrap; }
+.ramp-label { flex: 0 0 auto; opacity: 0.8; }
+.bg-settings-rows { margin: 0 12px; display: flex; flex-direction: column; gap: 5px; }
+.bg-row { display: grid; grid-template-columns: 84px 1fr 40px; align-items: center; gap: 8px; }
+.bg-row label { color: var(--muted); }
+.bg-row output { color: var(--bright); text-align: right; font-variant-numeric: tabular-nums; }
+.bg-row input[type="range"] { width: 100%; accent-color: var(--green); height: 14px; }
+.bg-toggle {
+  grid-column: 1 / -1; text-align: left; cursor: pointer;
+  border: 1px solid var(--line); background: transparent; color: var(--dim);
+  padding: 4px 8px; font-size: 11px;
+}
+.bg-toggle:hover { border-color: var(--green); }
+.bg-toggle.on { color: var(--green); border-color: var(--green); }
+.bg-toggle.on::before { content: "[x] "; }
+.bg-toggle:not(.on)::before { content: "[ ] "; }
+.bg-settings-foot { margin: 10px 12px 0; padding-top: 6px; border-top: 1px solid var(--line); color: var(--dim); font-size: 10px; }
+[data-mode="light"] .bg-settings { box-shadow: 0 8px 32px rgba(60,40,90,0.18); }
+@media (max-width: 768px) {
+  .bg-settings { right: 12px; left: 12px; bottom: 46px; width: auto; }
+}

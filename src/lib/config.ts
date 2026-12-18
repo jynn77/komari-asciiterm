@@ -16,6 +16,17 @@ export type Config = {
   show_ping: boolean
   ping_hours: "1" | "6" | "24"
   pond: boolean
+  bg_mode: "pond" | "waves"
+  waves_layout: "helix" | "ribbon"
+  waves_palette: string
+  waves_ramp: string
+  waves_mirror: boolean
+  waves_wires: number
+  waves_grain: number
+  waves_turns: number
+  waves_radius: number
+  waves_speed: number
+  waves_hover: number
   water_glyphs: "classic" | "braille"
   mobile_bg: "full" | "no_koi" | "none"
   char_mode: boolean
@@ -82,8 +93,32 @@ export function cachedConfig(): Config | null {
   }
 }
 
+/**
+ * Panel edits are persisted under their own key, separate from the served
+ * theme config. That keeps a visitor's local tweak alive across reloads
+ * without ever writing back to the operator's backend settings.
+ */
+export function saveWavesSettings(settings: Record<string, unknown>): void {
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem("asciiterm:waves", JSON.stringify(settings))
+  } catch {
+    // Ignore storage errors (private mode / quota).
+  }
+}
+
+export function cachedWavesSettings(): Record<string, unknown> | null {
+  try {
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem("asciiterm:waves") : null
+    if (!raw) return null
+    const parsed: unknown = JSON.parse(raw)
+    return parsed && typeof parsed === "object" ? parsed as Record<string, unknown> : null
+  } catch {
+    return null
+  }
+}
+
 /** `?settings={"crt":false}` overrides saved settings — handy for previews. */
-function urlSettings(): Record<string, unknown> {
+export function urlSettings(): Record<string, unknown> {
   if (typeof location === "undefined") return {}
   const raw = new URLSearchParams(location.search).get("settings")
   if (!raw) return {}
