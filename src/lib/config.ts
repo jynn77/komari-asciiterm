@@ -32,7 +32,7 @@ export type Config = {
   char_mode: boolean
   text_gap: boolean
   globe: boolean
-  globe_style: "lines" | "dots"
+  globe_style: "dots"
   globe_leaders: boolean
   crt: boolean
   koi_follow: boolean

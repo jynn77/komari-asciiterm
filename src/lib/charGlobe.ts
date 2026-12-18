@@ -1,48 +1,35 @@
 /**
  * Character-cell globe.
  *
- * The blueprint theme draws its map as an SVG wireframe and ships two readings
- * of the same sphere: a dot-matrix planet with the continents filled, and a
- * line drawing with a graticule, a coastline and callout labels joined by
- * dashed leader lines. Both are reproduced here in the pond's own vocabulary —
- * an orthographic projection rasterised straight onto the character grid, so
- * the map is made of glyphs and shares the page's palette.
- *
- * `dots` (the default) fills the continents from a pre-baked 1° land/sea
- * bitmap and lights a halo around each marker. An outline of ~1.5k vertices
- * collapses into scattered specks on a grid this coarse; a filled dot matrix
- * reads as a continent, and at this size the filled version is the one that
- * still looks like a planet.
- *
- * `lines` is drawn the way a draughtsman would: a 30° graticule and a
- * coastline stippled from `·`. Only the coastline is rasterised forward from
- * the polygon data — at 4px cells a hairline has to become a dotted line, and
- * dots placed along the projected curve hold a 1-cell weight far better than
- * an inverse lookup ever could.
- *
- * Either style can carry callout labels: a marker per region with a dashed
- * leader running out to a two-letter code in the gutter.
+ * The map is an orthographic projection rasterised straight onto the character
+ * grid, so the planet is made of glyphs and shares the page's palette.
+ * Continents are filled from a pre-baked 1° land/sea bitmap, the sphere is
+ * shaded with a limb-to-face halftone ramp, and each region marker gets a halo
+ * plus a dashed leader out to a two-letter code in the gutter.
  */
 import { COUNTRY_COORDS } from "@/vendor/globe/country-coords"
 import { WORLD_OUTLINES, type LonLat } from "@/vendor/globe/world-outlines"
 
 const DEG = Math.PI / 180
 
-export type GlobeStyle = "lines" | "dots"
+/** Depth bands for the halftone body: 0 = limb (faint), 8 = face (strong). */
+export const SHADE_STEPS = 9
+
+/** The globe has a single reading: the filled character dot matrix. */
+export type GlobeStyle = "dots"
 
 /**
- * Paint order, shared by both styles. Stamping only ever raises a cell's
- * layer, so precedence lives in the numbers: nodes > limb > coast > leaders
- * > halo > graticule.
+ * Paint order. Stamping only ever raises a cell's layer, so precedence lives
+ * in the numbers: nodes > limb > land > leaders > halo > graticule.
  *
- * slot            lines            dots
- * 1 GRID          graticule        graticule
- * 2 HALO          —                node halo
- * 3 PRIMARY       coastline        land fill
- * 4 LEADER        label leader     label leader
- * 5 RIM           limb             limb
- * 6 NODE_OFF      idle marker      idle marker
- * 7 NODE_ON       live marker      live marker
+ * slot            dots
+ * 1 GRID          graticule / ocean
+ * 2 HALO          node halo
+ * 3 PRIMARY       land fill
+ * 4 LEADER        label leader
+ * 5 RIM           limb
+ * 6 NODE_OFF      idle marker
+ * 7 NODE_ON       live marker
  */
 export const LAYER_NONE = 0
 export const LAYER_GRID = 1
@@ -64,26 +51,32 @@ export interface GlobeGlyphs {
    * gets one step up from the graticule, and nothing else does.
    */
   fonts?: number[]
+  /**
+   * Depth ramp for the sphere's body (layers 1/3/5), keyed by layer. Each
+   * array is indexed by the halftone band from limb (0) to face
+   * (SHADE_STEPS-1). When a layer has a ramp the renderer picks glyph, size
+   * and ink by band — a lit-sphere falloff — while nodes and leaders stay
+   * on their fixed glyphs. Rebuilt by setGlobeTheme for the active sheet.
+   */
+  body?: Partial<Record<number, { chars: string[]; fonts: number[]; colors: string[] }>>
 }
 
+/**
+ * Square-dot matrix for the sphere body, as in the globe-study demo: land is a
+ * solid square, ocean a small dot. Kept uniform across depth on purpose —
+ * stepped glyph/size ramps drew visible concentric rings and gathered into a
+ * solid disc at the centre. Roundness comes from the gentle ink ramp alone.
+ */
+// Square land / dot ocean, matching the globe-study demo (land = solid square,
+// ocean = small square). Uniform across depth: stepped glyph/size ramps traced
+// visible concentric rings and a solid disc at the centre. The sphere's
+// roundness comes from the gentle ink ramp; squares still read as continents.
+const DOTS_LAND_CHARS = ["\u25a0", "\u25a0", "\u25a0", "\u25a0", "\u25a0", "\u25a0", "\u25a0", "\u25a0", "\u25a0"]
+const DOTS_SEA_CHARS = ["\u2219", "\u2219", "\u2219", "\u2219", "\u2219", "\u2219", "\u2219", "\u2219", "\u2219"]
+const RAMP_FONT_SMALL = [3, 3, 3, 3, 3, 3, 3, 3, 3]
+const RAMP_FONT_LAND = [3, 3, 3, 3, 3, 3, 3, 3, 3]
+
 export const GLOBE_GLYPHS: Record<GlobeStyle, GlobeGlyphs> = {
-  // Ink-green tiers: the graticule sits near the noise floor, the coast is the
-  // brightest line on the sphere, leaders link labels without competing, and
-  // nodes are the only saturated marks.
-  lines: {
-    chars: ["", "\u00b7", "\u00b7", "\u00b7", "\u2500", "\u00b7", "\u25cb", "\u25cf"],
-    colors: [
-      "transparent",
-      "rgba(56,110,88,0.62)",
-      "rgba(120,196,162,0.72)",
-      "rgba(174,236,202,1)",
-      "rgba(120,196,162,0.72)",
-      "rgba(120,178,150,0.85)",
-      "rgba(128,146,138,0.8)",
-      "#43f08a",
-    ],
-    fonts: [0, 5, 5, 7, 5, 5, 9, 9],
-  },
   // A filled land mass needs a bullet at 6px: the dot's 1px stem disappears on
   // a 1x display, while the bullet still holds shape. The leader is a step
   // dimmer than the land so it reads as annotation rather than as a coastline
@@ -118,21 +111,16 @@ export const GLOBE_INK = {
 }
 
 const GLOBE_PALETTES: Record<GlobeMode, {
-  lines: string[]
   dots: string[]
   ink: typeof GLOBE_INK
+  /** 9-step limb→face ink ladder, from the demo's THEMES[].ink. */
+  body: string[]
 }> = {
   dark: {
-    lines: [
-      "transparent",
-      "rgba(56,110,88,0.62)",
-      "rgba(120,196,162,0.72)",
-      "rgba(174,236,202,1)",
-      "rgba(120,196,162,0.72)",
-      "rgba(120,178,150,0.85)",
-      "rgba(128,146,138,0.8)",
-      "#43f08a",
-    ],
+    // terminal: deep green limb → pale mint face. Brightness comes from the
+    // ladder's own hue/lightness, never a wash toward white — that wash was
+    // what read as "lighting" and blew the strands out on pale sheets.
+    body: ["#123426", "#174a35", "#1d6045", "#287a56", "#349a6c", "#43c086", "#5ce0a4", "#8ff5cf", "#c9fff0"],
     dots: [
       "transparent",
       "rgba(56,110,88,0.75)",
@@ -150,16 +138,9 @@ const GLOBE_PALETTES: Record<GlobeMode, {
     },
   },
   lavender: {
-    lines: [
-      "transparent",
-      "rgba(156,139,176,0.42)",
-      "rgba(140,120,162,0.62)",
-      "#6f4f8e",
-      "rgba(140,120,162,0.62)",
-      "rgba(111,79,142,0.72)",
-      "rgba(120,105,140,0.8)",
-      "#6f4f8e",
-    ],
+    // lavender: pale lilac limb → deep violet face (pale sheet, so darker =
+    // nearer, matching the demo's lavender ink ladder).
+    body: ["#dcd2e5", "#cbbdd8", "#b7a4cb", "#a188bc", "#896eaa", "#715694", "#5b4180", "#4a3269", "#3b2656"],
     dots: [
       "transparent",
       "rgba(156,139,176,0.5)",
@@ -177,16 +158,8 @@ const GLOBE_PALETTES: Record<GlobeMode, {
     },
   },
   paper: {
-    lines: [
-      "transparent",
-      "rgba(74,116,120,0.42)",
-      "rgba(74,116,120,0.66)",
-      "#0f766e",
-      "rgba(74,116,120,0.66)",
-      "rgba(15,118,110,0.72)",
-      "rgba(90,99,104,0.8)",
-      "#0f766e",
-    ],
+    // paper: pale teal limb → deep ink-teal face (pale sheet).
+    body: ["#dfe9e6", "#cdded9", "#b6d0ca", "#99beb6", "#79aaa0", "#5a958a", "#3e7e74", "#28645c", "#0f4f49"],
     dots: [
       "transparent",
       "rgba(74,116,120,0.5)",
@@ -205,13 +178,70 @@ const GLOBE_PALETTES: Record<GlobeMode, {
   },
 }
 
+/** Parse `rgb(r,g,b)` / `rgba(r,g,b,a)` / `#rrggbb` into numeric channels. */
+function parseInk(css: string): [number, number, number, number] {
+  if (css[0] === "#" && css.length === 7) {
+    return [
+      parseInt(css.slice(1, 3), 16),
+      parseInt(css.slice(3, 5), 16),
+      parseInt(css.slice(5, 7), 16),
+      1,
+    ]
+  }
+  const m = css.match(/[\d.]+/g)
+  if (!m || m.length < 3) return [120, 180, 150, 1]
+  return [+m[0], +m[1], +m[2], m.length > 3 ? +m[3] : 1]
+}
+
+/**
+ * Sample the limb→face ink ladder into SHADE_STEPS bands. `bias` shifts the
+ * sample toward the dim end: the demo paints ocean at z*0.55 and the graticule
+ * at z*0.75 so both sit behind the coastline in the depth ordering. Alpha is
+ * applied uniformly; brightness itself comes from the ladder, not from white.
+ */
+function buildRamp(ink: string[], alpha: number, bias = 1): string[] {
+  const last = ink.length - 1
+  const out: string[] = []
+  for (let s = 0; s < SHADE_STEPS; s += 1) {
+    const t = (s / (SHADE_STEPS - 1)) * bias
+    const idx = Math.max(0, Math.min(last, Math.round(t * last)))
+    const [r, g, b] = parseInk(ink[idx])
+    out.push(`rgba(${r},${g},${b},${alpha.toFixed(2)})`)
+  }
+  return out
+}
+
 /** Repaint the sphere's ink in place; the renderer reads these arrays per frame. */
 export function setGlobeTheme(mode: GlobeMode): void {
   const p = GLOBE_PALETTES[mode]
-  GLOBE_GLYPHS.lines.colors.splice(0, 8, ...p.lines)
   GLOBE_GLYPHS.dots.colors.splice(0, 8, ...p.dots)
   Object.assign(GLOBE_INK, p.ink)
+
+  const dark = mode === "dark"
+  const ladder = p.body
+  // Match the globe-study demo occlusion: ocean samples the dim half of the
+  // ladder (inkAt(z*0.55)), land rides the full ladder to the bright face. This
+  // is what puts the bright disc at roughly half the sphere's radius — the
+  // flattening experiments shrank it to a quarter and read as a tiny centre.
+  GLOBE_GLYPHS.dots.body = {
+    [LAYER_GRID]: {
+      chars: DOTS_SEA_CHARS, fonts: RAMP_FONT_SMALL,
+      colors: buildRamp(ladder, dark ? 0.95 : 0.95, 0.75),
+    },
+    [LAYER_PRIMARY]: {
+      chars: DOTS_LAND_CHARS, fonts: RAMP_FONT_LAND,
+      colors: buildRamp(ladder, 1, 1),
+    },
+    [LAYER_RIM]: {
+      chars: DOTS_SEA_CHARS, fonts: RAMP_FONT_SMALL,
+      colors: buildRamp(ladder, dark ? 0.42 : 0.6, 0.4),
+    },
+  }
 }
+
+// Seed the dark sheet so the very first frame has a body ramp even before the
+// host's theme effect runs.
+setGlobeTheme("dark")
 
 /** One callout label; the painter decides where it belongs, the host draws it. */
 export interface GlobeLabel {
@@ -233,6 +263,8 @@ export interface GlobeGrid {
   rows: number
   /** Layer per cell, row-major. */
   layers: Uint8Array
+  /** Halftone depth band per cell (0 = limb .. SHADE_STEPS-1 = face). */
+  shades: Uint8Array
   /** Reused label pool; only the first `labelCount` entries are live. */
   labels: GlobeLabel[]
   labelCount: number
@@ -321,17 +353,84 @@ function isLand(lon: number, lat: number): boolean {
   return LAND[iy * LAND_COLS + ix] === 1
 }
 
+/* --------------------------------------------------------- sphere samples */
+
+/**
+ * Forward-mapped sample lattice, matching the globe-study demo: the sphere is
+ * sampled on a fixed lat/lon grid and each sample is projected to the screen.
+ * Dots are therefore pinned to the earth and travel with it as it spins.
+ *
+ * The previous inverse rasteriser pinned dots to screen cells and re-queried
+ * land/sea at each cell every frame. Because the sampling grid was fixed to
+ * the screen while the coast slid across it, individual cells flipped between
+ * land and ocean as the continent passed — a shimmering "trail" of new dots
+ * appearing at the rim. Forward mapping removes that: a land dot keeps its
+ * identity and moves as one with its continent.
+ *
+ * Per-sample trig is baked once; the longitude phase is applied with the
+ * angle-addition formula each frame, so the hot loop is multiply-only.
+ */
+interface SphereSamples {
+  latN: number
+  lonN: number
+  sinPhi: Float32Array
+  cosPhi: Float32Array
+  sinLon: Float32Array
+  cosLon: Float32Array
+  land: Uint8Array
+}
+let sphereSamples: SphereSamples | null = null
+
+const lonOf = (io: number, lonN: number) => -180 + (io + 0.5) * 360 / lonN
+
+function buildSphereSamples(latN: number, lonN: number): SphereSamples {
+  const count = latN * lonN
+  const s: SphereSamples = {
+    latN, lonN,
+    sinPhi: new Float32Array(count),
+    cosPhi: new Float32Array(count),
+    sinLon: new Float32Array(lonN),
+    cosLon: new Float32Array(lonN),
+    land: new Uint8Array(count),
+  }
+  for (let io = 0; io < lonN; io += 1) {
+    const lon = lonOf(io, lonN) * DEG
+    s.sinLon[io] = Math.sin(lon)
+    s.cosLon[io] = Math.cos(lon)
+  }
+  let k = 0
+  for (let il = 0; il < latN; il += 1) {
+    const lat = 90 - (il + 0.5) * 180 / latN
+    const phi = lat * DEG
+    const sp = Math.sin(phi)
+    const cp = Math.cos(phi)
+    for (let io = 0; io < lonN; io += 1) {
+      s.sinPhi[k] = sp
+      s.cosPhi[k] = cp
+      s.land[k] = isLand(lonOf(io, lonN), lat) ? 1 : 0
+      k += 1
+    }
+  }
+  return s
+}
+
 /* ------------------------------------------------------------------- raster */
 
 /** A grid being painted, plus the cell size the stamps are measured in. */
 interface Raster {
   layers: Uint8Array
+  /** Halftone depth band, parallel to layers. */
+  shades: Uint8Array
   cols: number
   /** Rows available for the sphere; the status line is excluded. */
   rows: number
   cw: number
   lh: number
 }
+
+/** Map a view-facing z (0 at the limb, 1 at the centre) onto a halftone band. */
+const shadeOf = (z: number) =>
+  Math.max(0, Math.min(SHADE_STEPS - 1, Math.round(z * (SHADE_STEPS - 1))))
 
 /** Orthographic view: centre in px, radius in px, camera latitude in radians. */
 interface View {
@@ -362,47 +461,24 @@ function project(out: Projected, lon: number, lat: number, v: View) {
   out.z = v.sinP * sinPhi + v.cosP * cosPhi * cosLambda
 }
 
-function stamp(r: Raster, x: number, y: number, layer: number) {
+function stamp(r: Raster, x: number, y: number, layer: number, shade = 0) {
   const col = Math.floor(x / r.cw)
   const row = Math.floor(y / r.lh)
   if (col < 0 || col >= r.cols || row < 0 || row >= r.rows) return
   const i = row * r.cols + col
-  if (r.layers[i] < layer) r.layers[i] = layer
-}
-
-/**
- * Walk a screen-space segment cell by cell (Bresenham). Sampling the segment
- * at a fraction of a cell instead would double-stamp the cells either side of
- * a diagonal and turn a hairline into a two-cell smear.
- */
-function stampSeg(r: Raster, x0: number, y0: number, x1: number, y1: number, layer: number) {
-  let col = Math.floor(x0 / r.cw)
-  let row = Math.floor(y0 / r.lh)
-  const endCol = Math.floor(x1 / r.cw)
-  const endRow = Math.floor(y1 / r.lh)
-  const dc = Math.abs(endCol - col)
-  const dr = Math.abs(endRow - row)
-  // A date-line hop can project to half a canvas; cap the walk so a bad polygon
-  // cannot stall the frame.
-  if (dc + dr > 4000) return
-  const sc = col < endCol ? 1 : -1
-  const sr = row < endRow ? 1 : -1
-  let err = dc - dr
-  for (;;) {
-    if (col >= 0 && col < r.cols && row >= 0 && row < r.rows) {
-      const i = row * r.cols + col
-      if (r.layers[i] < layer) r.layers[i] = layer
-    }
-    if (col === endCol && row === endRow) return
-    const e2 = err * 2
-    if (e2 > -dr) {
-      err -= dr
-      col += sc
-    }
-    if (e2 < dc) {
-      err += dc
-      row += sr
-    }
+  if (r.layers[i] < layer) {
+    r.layers[i] = layer
+    r.shades[i] = shade
+  } else if (
+    r.layers[i] === layer &&
+    (layer === LAYER_GRID || layer === LAYER_PRIMARY || layer === LAYER_RIM) &&
+    shade > r.shades[i]
+  ) {
+    // Body layers receive many forward-mapped samples per cell (dense near the
+    // limb). Keep the front-most — largest z — shade rather than whichever
+    // sample happened to arrive first, which changes frame to frame and makes
+    // the coastline flicker as the sphere spins.
+    r.shades[i] = shade
   }
 }
 
@@ -426,89 +502,27 @@ function stampLine(
   }
 }
 
-/* -------------------------------------------------------------- line style */
-
-/** Sample spacing along a meridian / parallel, in degrees. */
-const ARC_STEP = 4
-/** A limb this thin is past the horizon; cut the arc rather than fold it. */
-const HORIZON = 0.015
-
-function paintGraticule(r: Raster, v: View) {
-  const p = scratch
-
-  // Meridians every 30°, drawn only on the near side.
-  for (let lon = -180; lon < 180; lon += 30) {
-    let pen = false
-    let px = 0
-    let py = 0
-    for (let lat = -88; lat <= 88; lat += ARC_STEP) {
-      project(p, lon, lat, v)
-      if (p.z <= HORIZON) {
-        pen = false
-        continue
-      }
-      if (pen) stampSeg(r, px, py, p.x, p.y, LAYER_GRID)
-      else stamp(r, p.x, p.y, LAYER_GRID)
-      px = p.x
-      py = p.y
-      pen = true
-    }
-  }
-
-  // Parallels every 30°, skipping the poles where they collapse to a point.
-  for (let lat = -60; lat <= 60; lat += 30) {
-    let pen = false
-    let px = 0
-    let py = 0
-    for (let lon = -180; lon <= 180; lon += ARC_STEP) {
-      project(p, lon, lat, v)
-      if (p.z <= HORIZON) {
-        pen = false
-        continue
-      }
-      if (pen) stampSeg(r, px, py, p.x, p.y, LAYER_GRID)
-      else stamp(r, p.x, p.y, LAYER_GRID)
-      px = p.x
-      py = p.y
-      pen = true
-    }
-  }
-}
-
-/**
- * Coastline, projected forward vertex by vertex. A ring that dips behind the
- * limb breaks the pen instead of drawing a chord across the visible face.
- */
-function paintCoast(r: Raster, v: View) {
-  const p = scratch
-  for (const poly of WORLD_OUTLINES as LonLat[][]) {
-    let pen = false
-    let px = 0
-    let py = 0
-    for (let i = 0; i < poly.length; i += 1) {
-      const pt = poly[i]
-      project(p, pt[0], pt[1], v)
-      if (p.z <= 0.02) {
-        pen = false
-        continue
-      }
-      if (pen) stampSeg(r, px, py, p.x, p.y, LAYER_PRIMARY)
-      else stamp(r, p.x, p.y, LAYER_PRIMARY)
-      px = p.x
-      py = p.y
-      pen = true
-    }
-  }
-}
-
 /* -------------------------------------------------------------- dot style */
 
-/** Screen-space tolerance for a graticule line, in CSS px. */
-const GRID_TOL_X = 1.9
-const GRID_TOL_Y = 2.4
-
-function paintFill(r: Raster, v: View, centerLon: number, centerLat: number) {
+/**
+ * Halftone fill, forward-mapped exactly like the globe-study demo.
+ *
+ * The sphere is sampled on a fixed lat/lon lattice; each sample is projected
+ * to the screen and stamped into whichever cell it lands on. Points therefore
+ * belong to the earth and travel with it as it spins — a continent slides as
+ * one coherent piece instead of cells flickering land/sea under a stationary
+ * screen grid. That flicker was the "trail" the inverse mapping produced.
+ *
+ * Ocean is still painted by walking screen cells (geometry only, no lookup):
+ * every cell inside the limb gets a dim dot whose band depends solely on its
+ * orthographic z, so the water is stable and gap-free. Land samples then stamp
+ * on top at a higher layer. Sampling density tracks the cell size so roughly
+ * one land sample targets one cell, matching the demo's `density` control.
+ */
+function paintFill(r: Raster, v: View, centerLon: number) {
   const maxRow = r.rows
+
+  // 1. Ocean bed: screen-space, stable across frames.
   for (let row = 0; row < maxRow; row += 1) {
     const yNorm = (v.cy - (row + 0.5) * r.lh) / v.r
     if (yNorm > 1 || yNorm < -1) continue
@@ -517,38 +531,41 @@ function paintFill(r: Raster, v: View, centerLon: number, centerLat: number) {
       const xNorm = ((col + 0.5) * r.cw - v.cx) / v.r
       const d2 = xNorm * xNorm + yNorm * yNorm
       if (d2 > 1) continue
+      const i = rowOff + col
+      r.layers[i] = LAYER_GRID
+      r.shades[i] = shadeOf(Math.sqrt(Math.max(0, 1 - d2)))
+    }
+  }
 
-      let latDeg: number
-      let lonDeg: number
-      if (d2 < 1e-9) {
-        latDeg = centerLat
-        lonDeg = centerLon
-      } else {
-        const rho = Math.sqrt(d2)
-        const c = Math.asin(rho > 1 ? 1 : rho)
-        const sinC = Math.sin(c)
-        const cosC = Math.cos(c)
-        const sinLat = cosC * v.sinP + (yNorm * sinC * v.cosP) / rho
-        latDeg = Math.asin(sinLat > 1 ? 1 : sinLat < -1 ? -1 : sinLat) / DEG
-        lonDeg =
-          centerLon +
-          Math.atan2(xNorm * sinC, rho * cosC * v.cosP - yNorm * sinC * v.sinP) / DEG
-      }
-
-      if (isLand(lonDeg, latDeg)) {
-        r.layers[rowOff + col] = LAYER_PRIMARY
-        continue
-      }
-
-      // Graticule: compare the angular offset against its on-screen length, so
-      // meridians do not crowd together near the poles.
-      const nearLon = Math.round(lonDeg / 30) * 30
-      const meridians = v.r * Math.cos(latDeg * DEG) * Math.abs(lonDeg - nearLon) * DEG
-      const nearLat = Math.round(latDeg / 30) * 30
-      const parallels = v.r * Math.abs(latDeg - nearLat) * DEG
-      if (meridians < GRID_TOL_X || parallels < GRID_TOL_Y) {
-        r.layers[rowOff + col] = LAYER_GRID
-      }
+  // 2. Land: forward-mapped. Sphere lattice matches the globe-study demo's
+  //    density=100 (latN=density, lonN=density*2). Dots are pinned to the globe
+  //    and travel with it. Screen cell density is set independently in
+  //    CharGlobe.tsx (SUBDIV_X/Y).
+  const latN = 100
+  const lonN = 200
+  if (!sphereSamples || sphereSamples.latN !== latN || sphereSamples.lonN !== lonN) {
+    sphereSamples = buildSphereSamples(latN, lonN)
+  }
+  const s = sphereSamples
+  const sinL0 = Math.sin(centerLon * DEG)
+  const cosL0 = Math.cos(centerLon * DEG)
+  const p = scratch
+  for (let il = 0; il < latN; il += 1) {
+    const rowBase = il * lonN
+    for (let io = 0; io < lonN; io += 1) {
+      const k = rowBase + io
+      if (!s.land[k]) continue
+      // lambda = lon - centerLon; sin/cos via angle subtraction using the
+      // precomputed per-sample sin/cos of lon and the per-frame sin/cos of L0.
+      const sinLam = s.sinLon[io] * cosL0 - s.cosLon[io] * sinL0
+      const cosLam = s.cosLon[io] * cosL0 + s.sinLon[io] * sinL0
+      const sp = s.sinPhi[k]
+      const cp = s.cosPhi[k]
+      p.z = v.sinP * sp + v.cosP * cp * cosLam
+      if (p.z <= 0) continue
+      p.x = v.cx + v.r * cp * sinLam
+      p.y = v.cy - v.r * (v.cosP * sp - v.sinP * cp * cosLam)
+      stamp(r, p.x, p.y, LAYER_PRIMARY, shadeOf(p.z))
     }
   }
 }
@@ -567,7 +584,7 @@ function paintRim(r: Raster, v: View) {
 /** Four orthogonal neighbours, used to glow a node's surrounding cells. */
 const HALO_CELLS: ReadonlyArray<readonly [number, number]> = [[-1, 0], [1, 0], [0, -1], [0, 1]]
 
-function paintNodes(r: Raster, v: View, clusters: GlobeCluster[], style: GlobeStyle) {
+function paintNodes(r: Raster, v: View, clusters: GlobeCluster[]) {
   const p = scratch
   for (const cluster of clusters) {
     const coord = COUNTRY_COORDS[cluster.code]
@@ -580,17 +597,15 @@ function paintNodes(r: Raster, v: View, clusters: GlobeCluster[], style: GlobeSt
     const row = Math.floor(p.y / r.lh)
     if (col < 0 || col >= r.cols || row < 0 || row >= r.rows) continue
 
-    if (style === "dots") {
-      // Halo so a lone marker still reads against the dot matrix. Only the
-      // open water and the graticule give way — the halo must not punch holes
-      // in a continent.
-      for (const [ox, oy] of HALO_CELLS) {
-        const hx = col + ox
-        const hy = row + oy
-        if (hx < 0 || hx >= r.cols || hy < 0 || hy >= r.rows) continue
-        const i = hy * r.cols + hx
-        if (r.layers[i] < LAYER_PRIMARY) r.layers[i] = LAYER_HALO
-      }
+    // Halo so a lone marker still reads against the dot matrix. Only the open
+    // water and the graticule give way — the halo must not punch holes in a
+    // continent.
+    for (const [ox, oy] of HALO_CELLS) {
+      const hx = col + ox
+      const hy = row + oy
+      if (hx < 0 || hx >= r.cols || hy < 0 || hy >= r.rows) continue
+      const i = hy * r.cols + hx
+      if (r.layers[i] < LAYER_PRIMARY) r.layers[i] = LAYER_HALO
     }
     r.layers[row * r.cols + col] = cluster.online > 0 ? LAYER_NODE_ON : LAYER_NODE_OFF
   }
@@ -747,7 +762,6 @@ export function viewportStatus(lon: number, lat: number): string {
  */
 export function paintGlobe(out: GlobeGrid, opts: PaintOptions): GlobeGrid {
   const { cols, rows, cw, lh, centerLon, centerLat } = opts
-  const style = opts.style ?? "dots"
   const leaders = opts.leaders !== false
   const statusRows = opts.statusRows ?? 0
   const maxRow = rows - statusRows
@@ -756,13 +770,18 @@ export function paintGlobe(out: GlobeGrid, opts: PaintOptions): GlobeGrid {
   out.cols = cols
   out.rows = rows
   out.labelCount = 0
-  if (out.layers.length !== cols * rows) out.layers = new Uint8Array(cols * rows)
-  else out.layers.fill(LAYER_NONE)
+  if (out.layers.length !== cols * rows) {
+    out.layers = new Uint8Array(cols * rows)
+    out.shades = new Uint8Array(cols * rows)
+  } else {
+    out.layers.fill(LAYER_NONE)
+    out.shades.fill(0)
+  }
 
   const widthPx = cols * cw
   const heightPx = maxRow * lh
-  // Callouts live in a gutter outside the limb, in either style: the sphere
-  // gives up that width rather than having leaders run over the continents.
+  // Callouts live in a gutter outside the limb: the sphere gives up that width
+  // rather than having leaders run over the continents.
   const pad = leaders ? Math.min(opts.labelPad ?? cw * 2.6, widthPx * 0.2) : 0
   const r = Math.max(
     0,
@@ -783,16 +802,11 @@ export function paintGlobe(out: GlobeGrid, opts: PaintOptions): GlobeGrid {
     cy,
     r,
   }
-  const raster: Raster = { layers: out.layers, cols, rows: maxRow, cw, lh }
+  const raster: Raster = { layers: out.layers, shades: out.shades, cols, rows: maxRow, cw, lh }
 
-  if (style === "lines") {
-    paintGraticule(raster, view)
-    paintCoast(raster, view)
-  } else {
-    paintFill(raster, view, centerLon, centerLat)
-  }
+  paintFill(raster, view, centerLon)
   paintRim(raster, view)
-  paintNodes(raster, view, opts.clusters, style)
+  paintNodes(raster, view, opts.clusters)
   if (leaders) paintLabels(out, raster, view, opts)
 
   return out
@@ -800,5 +814,9 @@ export function paintGlobe(out: GlobeGrid, opts: PaintOptions): GlobeGrid {
 
 /** Fresh grid buffer; reuse it across frames to keep the loop allocation-free. */
 export function createGlobeGrid(): GlobeGrid {
-  return { cols: 0, rows: 0, layers: new Uint8Array(0), labels: [], labelCount: 0, cx: 0, cy: 0, r: 0 }
+  return {
+    cols: 0, rows: 0,
+    layers: new Uint8Array(0), shades: new Uint8Array(0),
+    labels: [], labelCount: 0, cx: 0, cy: 0, r: 0,
+  }
 }

@@ -2,7 +2,7 @@
   "name": "komari-asciiterm",
   "short": "asciiterm",
   "description": "全字符终端风格 Komari 主题：等宽框线面板、字符量表、三网延迟字符网格、可旋转节点地球与灵鲤水面，并支持内容与字符共融的全字符模式。 / Terminal-style Komari theme built from monospace characters, with a rotatable node globe and a living koi pond.",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "author": "jynn77",
   "url": "https://github.com/jynn77/komari-asciiterm",
   "preview": "preview.png",
@@ -142,9 +142,9 @@
         "help": "按国家聚簇把节点标记在字符地球上，可与水面同网格叠加；拖动可旋转视角"
       },
       {
-        "key": "globe_style", "type": "select", "default": "dots", "options": "dots,lines",
+        "key": "globe_style", "type": "select", "default": "dots", "options": "dots",
         "name": { "zh-CN": "地球样式", "en": "Globe style" },
-        "help": "dots=字符点阵星球（陆地实心填充，默认）；lines=线状图纸地球（经纬网格 + 海岸线）"
+        "help": "字符点阵星球（陆地实心填充）；当前仅此一种样式"
       },
       {
         "key": "globe_leaders", "type": "switch", "default": true,

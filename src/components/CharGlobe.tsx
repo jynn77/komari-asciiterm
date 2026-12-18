@@ -16,10 +16,10 @@ const FONT_STACK = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
  * The globe samples on a finer grid than the page. A full-size grid only has
  * ~800 cells, far too coarse to resolve a continent.
  *
- * The split is asymmetric on purpose: a character cell is 8.4 x 19 px, so
- * halving the width and quartering the height lands on ~4.2 x 4.75 px
- * sub-cells — near enough to square that both the land fill and the stippled
- * coastline read as even lines instead of horizontal scan lines.
+ * One character cell is ~8.4 x 19 px. A 2 x 4 split lands on ~4.2 x 4.75 px
+ * sub-cells, a dense near-square dot field. The glyph size is scaled down to
+ * match (3px) so dots stay separate; the old 2 x 4 with 5px glyphs smeared
+ * together. 1 x 3 (~8.4 x 6.3px) was the coarser setting before this.
  */
 const SUBDIV_X = 2
 const SUBDIV_Y = 4
@@ -29,10 +29,12 @@ const SUB_FONT = 5
 const NODE_FONT = 9
 /** Callout labels sit outside the sphere at page-caption size. */
 const LABEL_FONT = 10
-/** Longitude drift per second while idle. */
-const SPIN_DEG_PER_SEC = 1.15
-/** Redraw ceiling: the sphere turns ~1°/s, so 15 fps already reads as smooth. */
-const FRAME_MS = 66
+/** Longitude step applied at each scanline refresh. */
+const REFRESH_STEP_DEG = 4
+/** Duration of one left-to-right wipe, in ms. */
+const SWEEP_MS = 1800
+/** Redraw ceiling: 30fps keeps the sweep line moving smoothly. */
+const FRAME_MS = 33
 const INITIAL_LON = 100
 const INITIAL_LAT = 18
 const LAT_LIMIT = 62
@@ -45,13 +47,13 @@ export function CharGlobe({
   rows = 18,
   style = "dots",
   leaders = true,
-  spin = true,
+  spin = false,
   onFocus,
 }: {
   clusters: GlobeCluster[]
   /** Grid rows to occupy. Height follows --lh, so it stays on the text baseline grid. */
   rows?: number
-  /** Drawing style: the filled dot matrix or the blueprint wireframe. */
+  /** Globe style. Currently a single filled-dot-matrix reading. */
   style?: GlobeStyle
   /** Callout labels in the side gutters, joined to their markers by a leader. */
   leaders?: boolean
@@ -65,8 +67,10 @@ export function CharGlobe({
   clustersRef.current = clusters
   spinRef.current = spin
 
-  // Stable identity: the paint loop reads this instead of re-subscribing.
-  const grid = useMemo(() => createGlobeGrid(), [])
+  // Two raster buffers for the scanline wipe: one holds the freshly refreshed
+  // frame, the other the frame from before the current sweep.
+  const gridA = useMemo(() => createGlobeGrid(), [])
+  const gridB = useMemo(() => createGlobeGrid(), [])
   const glyphs = GLOBE_GLYPHS[style]
 
   useEffect(() => {
@@ -93,6 +97,12 @@ export function CharGlobe({
     // Two-letter codes are all the gutter has to hold; measured once per size.
     let labelWidth = 12
     let lastR = -1
+    // Scanline wipe: a bright line runs left→right, revealing a freshly
+    // refreshed frame on its left over the pre-refresh frame on its right.
+    let sweep = 0
+    let nextLon = wrapLon(INITIAL_LON + REFRESH_STEP_DEG)
+    let wipeReady = false
+    let prevIsB = false
 
     const resize = () => {
       const width = host.clientWidth
@@ -126,14 +136,13 @@ export function CharGlobe({
       const dt = last ? Math.min(120, now - last) : 0
       last = now
       if (cols < 24) return
-      if (spinRef.current && !dragging) lon = wrapLon(lon + (SPIN_DEG_PER_SEC * dt) / 1000)
 
-      paintGlobe(grid, {
+      const spinning = spinRef.current && !dragging
+      const paintArgs = {
         cols,
         rows: subRows,
         cw: cellW,
         lh: cellH,
-        centerLon: lon,
         centerLat: lat,
         clusters: clustersRef.current,
         style,
@@ -142,17 +151,54 @@ export function CharGlobe({
         statusRows: SUBDIV_Y,
         labelPad: leaders ? labelWidth + 26 : 0,
         labelWidth,
-      })
+      }
+      // prev = the frame already on screen (right of the line)
+      // next = the freshly painted frame (left of the line)
+      let prev = prevIsB ? gridB : gridA
+      let next = prevIsB ? gridA : gridB
 
-      const { layers } = grid
+      // First frame: paint both buffers so the very first wipe has a stable
+      // pre-refresh frame on the right instead of an empty half sphere.
+      if (!wipeReady) {
+        paintGlobe(prev, { ...paintArgs, centerLon: lon })
+        paintGlobe(next, { ...paintArgs, centerLon: nextLon })
+        wipeReady = true
+      }
+
+      if (spinning) {
+        if (sweep >= 1) {
+          // Sweep just finished: promote the new frame to "prev", advance the
+          // globe one step, and paint the next incoming frame into the freed
+          // buffer. The buffers swap roles so neither is reallocated.
+          prevIsB = !prevIsB
+          prev = prevIsB ? gridB : gridA
+          next = prevIsB ? gridA : gridB
+          lon = nextLon
+          nextLon = wrapLon(lon + REFRESH_STEP_DEG)
+          paintGlobe(next, { ...paintArgs, centerLon: nextLon })
+          sweep = 0
+        } else {
+          sweep = Math.min(1, sweep + dt / SWEEP_MS)
+        }
+      } else {
+        // Paused/dragging: show a single live frame, repainting on drag.
+        if (dragging) {
+          paintGlobe(prev, { ...paintArgs, centerLon: lon })
+          nextLon = wrapLon(lon + REFRESH_STEP_DEG)
+        }
+        sweep = 1
+      }
+
+      const sweepCol = sweep * cols
+      const { cx, cy, r } = prev
       // Publish the sphere's geometry for the text-avoidance mask. It reserves
       // exactly the circle the canvas painted, so the pond runs through the
       // rest of the panel instead of being held out of the whole canvas box.
-      if (grid.r !== lastR) {
-        lastR = grid.r
-        canvas.style.setProperty("--globe-cx", `${grid.cx}px`)
-        canvas.style.setProperty("--globe-cy", `${grid.cy}px`)
-        canvas.style.setProperty("--globe-r", `${grid.r}px`)
+      if (r !== lastR) {
+        lastR = r
+        canvas.style.setProperty("--globe-cx", `${cx}px`)
+        canvas.style.setProperty("--globe-cy", `${cy}px`)
+        canvas.style.setProperty("--globe-r", `${r}px`)
       }
       const width = cols * cellW
       const height = rows * lh
@@ -168,11 +214,26 @@ export function CharGlobe({
       ctx.textAlign = "center"
       ctx.textBaseline = "middle"
 
+      // Body layers carry a depth ramp; nodes, leaders and halo keep their
+      // fixed glyph/ink so callouts never shimmer as the sphere turns.
+      const body = glyphs.body
       for (let y = 0; y < subRows; y += 1) {
         const py = y * cellH + cellH / 2
         for (let x = 0; x < cols; x += 1) {
-          const layer = layers[y * cols + x]
+          // Left of the sweep line reads the new buffer; right reads the old.
+          const grid = x < sweepCol ? next : prev
+          const { layers, shades } = grid
+          const i = y * cols + x
+          const layer = layers[i]
           if (!layer) continue
+          const band = shades[i]
+          const ramp = body?.[layer]
+          if (ramp && band < ramp.chars.length) {
+            useFont(ramp.fonts[band] ?? SUB_FONT)
+            ctx.fillStyle = ramp.colors[band] ?? glyphs.colors[layer]
+            ctx.fillText(ramp.chars[band], x * cellW + cellW / 2, py)
+            continue
+          }
           const isNode = layer >= LAYER_NODE_OFF
           useFont(isNode ? NODE_FONT : (glyphs.fonts?.[layer] ?? SUB_FONT))
           ctx.fillStyle = glyphs.colors[layer]
@@ -180,13 +241,23 @@ export function CharGlobe({
         }
       }
 
+      // The scan line itself: a soft glowing bar where the wipe is happening.
+      if (spinning && sweep < 1) {
+        const sx = sweepCol * cellW
+        ctx.fillStyle = "rgba(120, 235, 175, 0.10)"
+        ctx.fillRect(sx - 4, cy - r, 8, r * 2)
+        ctx.fillStyle = "rgba(150, 255, 200, 0.28)"
+        ctx.fillRect(sweepCol * cellW - 1, cy - r, 2, r * 2)
+      }
+
       // Callout labels: real type rather than glyphs, because two letters at a
+
       // 4px cell would be illegible. They sit in the reserved gutter, so they
       // never cover the sphere.
-      if (leaders && grid.labelCount) {
+      if (leaders && next.labelCount) {
         ctx.font = `${LABEL_FONT}px ${FONT_STACK}`
-        for (let i = 0; i < grid.labelCount; i += 1) {
-          const label = grid.labels[i]
+        for (let i = 0; i < next.labelCount; i += 1) {
+          const label = next.labels[i]
           ctx.textAlign = label.anchor
           ctx.fillStyle = label.online ? GLOBE_INK.labelOn : GLOBE_INK.labelOff
           ctx.fillText(label.text, label.x, label.y)
@@ -225,6 +296,11 @@ export function CharGlobe({
     const onPointerUp = () => {
       dragging = false
       canvas.style.cursor = "grab"
+      // Resync both buffers to the dragged angle; otherwise the next sweep
+      // would promote a stale frame and the globe would jump.
+      nextLon = wrapLon(lon + REFRESH_STEP_DEG)
+      wipeReady = false
+      sweep = 0
     }
 
     const observer = new ResizeObserver(resize)
@@ -245,7 +321,7 @@ export function CharGlobe({
       canvas.removeEventListener("pointerup", onPointerUp)
       canvas.removeEventListener("pointercancel", onPointerUp)
     }
-  }, [grid, rows, style, leaders, glyphs])
+  }, [gridA, gridB, rows, style, leaders, glyphs])
 
   return (
     <div ref={hostRef} className="char-globe" onClick={onFocus}>
