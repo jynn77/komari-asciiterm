@@ -362,66 +362,7 @@ function isLand(lon: number, lat: number): boolean {
   return LAND[iy * LAND_COLS + ix] === 1
 }
 
-/* --------------------------------------------------------- sphere samples */
-
-/**
- * Forward-mapped sample lattice, matching the globe-study demo: the sphere is
- * sampled on a fixed lat/lon grid and each sample is projected to the screen.
- * Dots are therefore pinned to the earth and travel with it as it spins.
- *
- * The previous inverse rasteriser pinned dots to screen cells and re-queried
- * land/sea at each cell every frame. Because the sampling grid was fixed to
- * the screen while the coast slid across it, individual cells flipped between
- * land and ocean as the continent passed — a shimmering "trail" of new dots
- * appearing at the rim. Forward mapping removes that: a land dot keeps its
- * identity and moves as one with its continent.
- *
- * Per-sample trig is baked once; the longitude phase is applied with the
- * angle-addition formula each frame, so the hot loop is multiply-only.
- */
-interface SphereSamples {
-  latN: number
-  lonN: number
-  sinPhi: Float32Array
-  cosPhi: Float32Array
-  sinLon: Float32Array
-  cosLon: Float32Array
-  land: Uint8Array
-}
-let sphereSamples: SphereSamples | null = null
-
-const lonOf = (io: number, lonN: number) => -180 + (io + 0.5) * 360 / lonN
-
-function buildSphereSamples(latN: number, lonN: number): SphereSamples {
-  const count = latN * lonN
-  const s: SphereSamples = {
-    latN, lonN,
-    sinPhi: new Float32Array(count),
-    cosPhi: new Float32Array(count),
-    sinLon: new Float32Array(lonN),
-    cosLon: new Float32Array(lonN),
-    land: new Uint8Array(count),
-  }
-  for (let io = 0; io < lonN; io += 1) {
-    const lon = lonOf(io, lonN) * DEG
-    s.sinLon[io] = Math.sin(lon)
-    s.cosLon[io] = Math.cos(lon)
-  }
-  let k = 0
-  for (let il = 0; il < latN; il += 1) {
-    const lat = 90 - (il + 0.5) * 180 / latN
-    const phi = lat * DEG
-    const sp = Math.sin(phi)
-    const cp = Math.cos(phi)
-    for (let io = 0; io < lonN; io += 1) {
-      s.sinPhi[k] = sp
-      s.cosPhi[k] = cp
-      s.land[k] = isLand(lonOf(io, lonN), lat) ? 1 : 0
-      k += 1
-    }
-  }
-  return s
-}
+/* ----------------------------------------------------------- raster helpers */
 
 /* ------------------------------------------------------------------- raster */
 
@@ -450,6 +391,9 @@ interface View {
   cy: number
   r: number
 }
+
+const clamp1 = (x: number) => (x > 1 ? 1 : x < -1 ? -1 : x)
+const centerLatOf = (v: View) => Math.asin(clamp1(v.sinP)) / DEG
 
 interface Projected {
   x: number
@@ -546,35 +490,41 @@ function paintFill(r: Raster, v: View, centerLon: number) {
     }
   }
 
-  // 2. Land: forward-mapped. Sphere lattice matches the globe-study demo's
-  //    density=100 (latN=density, lonN=density*2). Dots are pinned to the globe
-  //    and travel with it. Screen cell density is set independently in
-  //    CharGlobe.tsx (SUBDIV_X/Y).
-  const latN = 100
-  const lonN = 200
-  if (!sphereSamples || sphereSamples.latN !== latN || sphereSamples.lonN !== lonN) {
-    sphereSamples = buildSphereSamples(latN, lonN)
-  }
-  const s = sphereSamples
-  const sinL0 = Math.sin(centerLon * DEG)
-  const cosL0 = Math.cos(centerLon * DEG)
-  const p = scratch
-  for (let il = 0; il < latN; il += 1) {
-    const rowBase = il * lonN
-    for (let io = 0; io < lonN; io += 1) {
-      const k = rowBase + io
-      if (!s.land[k]) continue
-      // lambda = lon - centerLon; sin/cos via angle subtraction using the
-      // precomputed per-sample sin/cos of lon and the per-frame sin/cos of L0.
-      const sinLam = s.sinLon[io] * cosL0 - s.cosLon[io] * sinL0
-      const cosLam = s.cosLon[io] * cosL0 + s.sinLon[io] * sinL0
-      const sp = s.sinPhi[k]
-      const cp = s.cosPhi[k]
-      p.z = v.sinP * sp + v.cosP * cp * cosLam
-      if (p.z <= 0) continue
-      p.x = v.cx + v.r * cp * sinLam
-      p.y = v.cy - v.r * (v.cosP * sp - v.sinP * cp * cosLam)
-      stamp(r, p.x, p.y, LAYER_PRIMARY, shadeOf(p.z))
+  // 2. Land: inverse-mapped, the way the original (v1.7.2) globe worked. For
+  //    every screen cell we invert the orthographic projection to get lon/lat
+  //    and ask isLand() directly. That guarantees exactly one land dot per
+  //    cell — no sampling lattice to beat against the character grid, which
+  //    was what printed the horizontal bands across Africa/South America.
+  //    The original spun with this approach too; cells simply follow the
+  //    coast as the globe turns, which is correct, not a trail.
+  const cosP = v.cosP
+  const sinP = v.sinP
+  for (let row = 0; row < maxRow; row += 1) {
+    const yNorm = (v.cy - (row + 0.5) * r.lh) / v.r
+    if (yNorm > 1 || yNorm < -1) continue
+    const rowOff = row * r.cols
+    for (let col = 0; col < r.cols; col += 1) {
+      const i = rowOff + col
+      if (r.layers[i] !== LAYER_GRID) continue // only cells inside the limb
+      const xNorm = ((col + 0.5) * r.cw - v.cx) / v.r
+      const d2 = xNorm * xNorm + yNorm * yNorm
+      if (d2 > 1) continue
+      let latDeg: number
+      let lonDeg: number
+      if (d2 < 1e-9) {
+        latDeg = centerLatOf(v)
+        lonDeg = centerLon
+      } else {
+        const rho = Math.sqrt(d2)
+        const c = Math.asin(rho > 1 ? 1 : rho)
+        const sinC = Math.sin(c)
+        const cosC = Math.cos(c)
+        const sinLat = cosC * sinP + (yNorm * sinC * cosP) / rho
+        latDeg = Math.asin(clamp1(sinLat)) / DEG
+        lonDeg = centerLon +
+          Math.atan2(xNorm * sinC, rho * cosC * cosP - yNorm * sinC * sinP) / DEG
+      }
+      if (isLand(lonDeg, latDeg)) r.layers[i] = LAYER_PRIMARY
     }
   }
 }

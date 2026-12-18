@@ -4,6 +4,7 @@ import {
   createGlobeGrid,
   GLOBE_GLYPHS,
   GLOBE_INK,
+  LAYER_GRID,
   LAYER_NODE_OFF,
   paintGlobe,
   viewportStatus,
@@ -77,6 +78,14 @@ export function CharGlobe({
   const grid = useMemo(() => createGlobeGrid(), [])
   const glyphs = GLOBE_GLYPHS[style]
 
+  // The ocean bed is screen-locked: every limb cell gets a dot whose glyph,
+  // size and ink depend only on its screen position (orthographic z) and the
+  // theme — not on longitude/latitude. Re-drawing ~3800 of these every spin
+  // frame was the dominant cost (measured ~6000 fillText/frame). Cache the bed
+  // into an offscreen canvas and rebuild only when geometry or theme changes;
+  // each frame blits once and paints just the layers that actually move.
+  const bedRef = useRef<HTMLCanvasElement | null>(null)
+
   useEffect(() => {
     const host = hostRef.current
     const canvas = canvasRef.current
@@ -101,6 +110,13 @@ export function CharGlobe({
     // Two-letter codes are all the gutter has to hold; measured once per size.
     let labelWidth = 12
     let lastR = -1
+
+    // Offscreen ocean bed. One canvas, reused; rebuilt only when its inputs
+    // (size / theme ramp) change. bedKey folds those inputs into one string.
+    const bed = bedRef.current ?? (bedRef.current = document.createElement("canvas"))
+    const bedCtx = bed.getContext("2d")!
+    let bedKey = ""
+    let bedOcean: unknown = null
 
     const resize = () => {
       const width = host.clientWidth
@@ -168,13 +184,65 @@ export function CharGlobe({
       }
       const width = cols * cellW
       const height = rows * lh
+      const body = glyphs.body
+      const ocean = body?.[LAYER_GRID]
+
+      // The ocean bed depends only on screen geometry + theme ramp, both fixed
+      // while spinning. Rebuild the offscreen copy only when one of those
+      // changes; a frame then costs one blit instead of thousands of fillText.
+      const nextBedKey = `${Math.round(width)}x${Math.round(height)}|${dpr}`
+      // setGlobeTheme rebuilds the ramp arrays in place, so a changed ramp
+      // object identity — not just its first colour — must invalidate the bed.
+      if (nextBedKey !== bedKey || ocean !== bedOcean) {
+        bedKey = nextBedKey
+        bedOcean = ocean
+        bed.width = canvas.width
+        bed.height = canvas.height
+        bedCtx.setTransform(dpr, 0, 0, dpr, 0, 0)
+        bedCtx.clearRect(0, 0, width, height)
+        bedCtx.textAlign = "center"
+        bedCtx.textBaseline = "middle"
+        if (ocean) {
+          let bf = -1
+          let bc = ""
+          for (let y = 0; y < subRows; y += 1) {
+            const py = y * cellH + cellH / 2
+            for (let x = 0; x < cols; x += 1) {
+              const i = y * cols + x
+              // Every in-limb cell can be ocean at some rotation. paintFill
+              // gives all of them an ocean shade before land raises the layer,
+              // so cache a dot at each — a cell that later becomes land is
+              // erased and overpainted in the moving pass below.
+              if (layers[i] < LAYER_GRID) continue
+              const band = shades[i]
+              if (band >= ocean.chars.length) continue
+              const f = ocean.fonts[band] ?? SUB_FONT
+              if (f !== bf) { bf = f; bedCtx.font = `${f}px ${FONT_STACK}` }
+              const c = ocean.colors[band] ?? glyphs.colors[LAYER_GRID]
+              if (c !== bc) { bc = c; bedCtx.fillStyle = c }
+              bedCtx.fillText(ocean.chars[band], x * cellW + cellW / 2, py)
+            }
+          }
+        }
+      }
+
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, width, height)
+      // Blit the cached ocean first, then paint only the moving layers on top.
+      // A cell upgraded from ocean to land must have its ∙ erased, so clear
+      // just those cells before stamping the land glyph.
+      ctx.drawImage(bed, 0, 0, width, height)
       let fontPx = -1
+      let fillCol = ""
       const useFont = (px: number) => {
         if (px === fontPx) return
         fontPx = px
         ctx.font = `${px}px ${FONT_STACK}`
+      }
+      const useColor = (col: string) => {
+        if (col === fillCol) return
+        fillCol = col
+        ctx.fillStyle = col
       }
       useFont(SUB_FONT)
       ctx.textAlign = "center"
@@ -182,24 +250,25 @@ export function CharGlobe({
 
       // Body layers carry a depth ramp; nodes, leaders and halo keep their
       // fixed glyph/ink so callouts never shimmer as the sphere turns.
-      const body = glyphs.body
       for (let y = 0; y < subRows; y += 1) {
         const py = y * cellH + cellH / 2
         for (let x = 0; x < cols; x += 1) {
           const i = y * cols + x
           const layer = layers[i]
-          if (!layer) continue
+          if (!layer || layer === LAYER_GRID) continue
+          // This cell was an ocean dot in the blitted bed; erase it first.
+          ctx.clearRect(x * cellW, y * cellH, cellW, cellH)
           const band = shades[i]
           const ramp = body?.[layer]
           if (ramp && band < ramp.chars.length) {
             useFont(ramp.fonts[band] ?? SUB_FONT)
-            ctx.fillStyle = ramp.colors[band] ?? glyphs.colors[layer]
+            useColor(ramp.colors[band] ?? glyphs.colors[layer])
             ctx.fillText(ramp.chars[band], x * cellW + cellW / 2, py)
             continue
           }
           const isNode = layer >= LAYER_NODE_OFF
           useFont(isNode ? NODE_FONT : (glyphs.fonts?.[layer] ?? SUB_FONT))
-          ctx.fillStyle = glyphs.colors[layer]
+          useColor(glyphs.colors[layer])
           ctx.fillText(glyphs.chars[layer], x * cellW + cellW / 2, py)
         }
       }
