@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import type { Node } from "@/lib/api"
 import { bytes, pad, percent, speed, truncate, uptime } from "@/lib/format"
 import { Bar, toneFor } from "./Bar"
@@ -28,13 +28,21 @@ const SORTS: { key: SortKey; label: string; hint: string }[] = [
   { key: "country", label: "reg", hint: "按国家/地区排序" },
 ]
 
-export function NodeTable({ nodes, onSelect, selectedId }: {
+export function NodeTable({ nodes, onSelect }: {
   nodes: Node[]
   onSelect: (id: number) => void
-  selectedId?: number
 }) {
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "weight", desc: false })
+  // The keyboard cursor is an index into `rows` — the same ordered, filtered
+  // list the table paints. Keeping it here (rather than as a raw index into
+  // the unsorted API list in App) is what makes ↑↓ walk the visible order.
+  const [cursor, setCursor] = useState(0)
+  // Only light the decode after the visitor actually used the keys; otherwise
+  // row 0 would flicker forever on page load.
+  const [navActive, setNavActive] = useState(false)
+  const navScrolled = useRef(false)
+  const selectedRef = useRef<HTMLButtonElement>(null)
   // Where the pointer went down, so a drag can be told apart from a click.
   const press = useRef<{ x: number; y: number } | null>(null)
   const filtered = useMemo(() => {
@@ -56,6 +64,42 @@ export function NodeTable({ nodes, onSelect, selectedId }: {
     return [...filtered].sort((a, b) => cmp(a, b) * dir)
   }, [filtered, sort])
   const pick = (key: SortKey) => setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: false }))
+  // Clamp so a filter that shrinks the list never leaves the cursor dangling.
+  const cursorIndex = Math.min(cursor, Math.max(0, rows.length - 1))
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.key === "ArrowDown") {
+        e.preventDefault()
+        setNavActive(true)
+        navScrolled.current = true
+        setCursor((i) => Math.min(rows.length - 1, Math.min(i, rows.length - 1) + 1))
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault()
+        setNavActive(true)
+        navScrolled.current = true
+        setCursor((i) => Math.max(0, Math.min(i, rows.length - 1) - 1))
+      } else if (e.key === "Enter") {
+        // A focused row/button owns its own Enter — let the browser activate it.
+        if (target && /^(BUTTON|A)$/.test(target.tagName)) return
+        e.preventDefault()
+        const node = rows[Math.min(cursor, rows.length - 1)]
+        if (node) onSelect(node.id)
+      }
+    }
+    addEventListener("keydown", onKey)
+    return () => removeEventListener("keydown", onKey)
+  }, [rows, cursor, onSelect])
+
+  // Keep the keyboard cursor in view when walking a long list.
+  useEffect(() => {
+    if (!navScrolled.current) return
+    navScrolled.current = false
+    selectedRef.current?.scrollIntoView({ block: "nearest" })
+  }, [cursorIndex])
 
   return (
     <div className="node-table-wrap">
@@ -98,7 +142,8 @@ export function NodeTable({ nodes, onSelect, selectedId }: {
               type="button"
               role="row"
               key={n.id}
-              className={`node-row ${n.online ? "is-online" : "is-offline"} ${selectedId === n.id ? "is-selected" : ""}`}
+              ref={i === cursorIndex ? selectedRef : undefined}
+              className={`node-row ${n.online ? "is-online" : "is-offline"} ${i === cursorIndex ? "is-selected" : ""}`}
               data-char-tone={charTone(n)}
               onPointerDown={(e) => { press.current = { x: e.clientX, y: e.clientY } }}
               onClick={(e) => {
@@ -113,11 +158,11 @@ export function NodeTable({ nodes, onSelect, selectedId }: {
               }}
               title={`${n.name} · ${n.online ? "在线" : "离线"}`}
             >
-              <span className="row-index col-idx">{selectedId === n.id ? ">" : pad(String(i + 1), 2)}</span>
+              <span className="row-index col-idx">{i === cursorIndex ? ">" : pad(String(i + 1), 2)}</span>
               <span className="node-name col-node">
                 <span className="node-region col-reg">[{n.country || "??"}]</span>
                 <span className="status-dot">{n.online ? "●" : "○"}</span>
-                <ScrambleName name={truncate(n.name, 24)} online={n.online} />
+                <ScrambleName name={truncate(n.name, 24)} online={n.online} active={navActive && i === cursorIndex} />
               </span>
               <span className="node-meter col-cpu">
                 <Bar value={cpu} width={7} tone={n.online ? toneFor(cpu) : "muted"} />

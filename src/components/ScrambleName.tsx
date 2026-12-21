@@ -10,19 +10,23 @@ import { useEffect, useRef, useState } from "react"
 const GLYPHS = "·:+=*#%01<>/"
 const glyph = () => GLYPHS[(Math.random() * GLYPHS.length) | 0]
 
-export function ScrambleName({ name, online }: {
+export function ScrambleName({ name, online, active = false }: {
   name: string
   online: boolean
+  /** Keyboard-selected rows share the pointer-hover decode effect. */
+  active?: boolean
 }) {
   const [hover, setHover] = useState(false)
   const [shown, setShown] = useState("")
   const raf = useRef(0)
+  // Hovering with the pointer OR being the keyboard cursor both light the name.
+  const on = hover || active
   // The word the decoding animation converges to while active.
   const target = online ? name : "OFFLINE"
 
   useEffect(() => {
     cancelAnimationFrame(raf.current)
-    if (!hover) {
+    if (!on) {
       setShown(name)
       return
     }
@@ -56,11 +60,11 @@ export function ScrambleName({ name, online }: {
     }
     raf.current = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(raf.current)
-  }, [hover, online, target, name])
+  }, [on, online, target, name])
 
   return (
     <span
-      className={`node-name-text${hover ? (online ? " is-scrambling" : " is-offline-hover") : ""}`}
+      className={`node-name-text${on ? (online ? " is-scrambling" : " is-offline-hover") : ""}`}
       aria-label={name}
       onPointerEnter={() => setHover(true)}
       onPointerLeave={() => setHover(false)}

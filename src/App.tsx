@@ -102,7 +102,6 @@ export default function App() {
   const [me, setMe] = useState<KMe | null>(null)
   const [route, setRoute] = useState<number | null>(readRoute)
   const [now, setNow] = useState(() => new Date())
-  const [selected, setSelected] = useState(0)
   const pointerRef = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
@@ -177,7 +176,6 @@ export default function App() {
     const path = id === null ? "/" : `/node/${id}`
     if (location.pathname + location.search !== path) history.pushState({}, "", path)
     setRoute(id)
-    if (id === null) setSelected(0)
   }, [])
 
   useEffect(() => {
@@ -211,22 +209,10 @@ export default function App() {
         go(null)
         return
       }
-      if (route !== null || !list.length) return
-      if (e.key === "ArrowDown") {
-        e.preventDefault()
-        setSelected((i) => Math.min(list.length - 1, i + 1))
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault()
-        setSelected((i) => Math.max(0, i - 1))
-      } else if (e.key === "Enter") {
-        e.preventDefault()
-        const node = list[selected]
-        if (node) go(node.id)
-      }
     }
     addEventListener("keydown", onKey)
     return () => removeEventListener("keydown", onKey)
-  }, [route, list, selected, go, toggleAuto, toggleDark])
+  }, [route, go, toggleAuto, toggleDark])
 
   useEffect(() => {
     document.title = activeNode ? `${activeNode.name} · ${siteName}` : `${config.site_title || siteName} · komari-asciiterm`
@@ -364,7 +350,7 @@ export default function App() {
             <NodeDetail node={activeNode} config={config} onBack={() => go(null)} />
           ) : (
             <TerminalPanel title="NODES" right={<span>↑↓ select · enter open</span>}>
-              <NodeTable nodes={list} onSelect={go} selectedId={list[selected]?.id} />
+              <NodeTable nodes={list} onSelect={go} />
             </TerminalPanel>
           )}
         </main>
